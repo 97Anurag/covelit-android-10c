@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_top">#2A160C</color>
+    <color name="bg_mid">#1E0F07</color>
+    <color name="bg_bottom">#120905</color>
+    <color name="copper">#C8814A</color>
+    <color name="copper_light">#E3A774</color>
+    <color name="copper_deep">#9C5A2C</color>
+    <color name="text">#FFF3E6</color>
+    <color name="text_muted">#B9A193</color>
+    <color name="text_faint">#8A7466</color>
+    <color name="icon">#E8D3C4</color>
+    <color name="icon_soft">#C9AE9C</color>
+    <color name="warn">#FFB4A8</color>
+    <color name="ok">#8EE6A5</color>
+    <color name="high">#FF5C52</color>
+    <color name="medium">#FFD60A</color>
+    <color name="low">#30D158</color>
+</resources>

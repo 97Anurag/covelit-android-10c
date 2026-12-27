@@ -1,0 +1,1371 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/m_frame"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:id="@+id/m_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Top bar: logo opens the menu, hello, incoming pokes -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp">
+
+            <ImageView
+                android:id="@+id/m_logo"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/icon_ripple"
+                android:contentDescription="Open menu"
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/covelit_logo" />
+
+            <TextView
+                android:id="@+id/m_hello"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text"
+                android:textSize="21sp" />
+
+            <FrameLayout
+                android:id="@+id/m_poke_badge"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/icon_ripple"
+                android:contentDescription="Pokes for you. Open Team"
+                android:visibility="gone">
+
+                <app.covelit.AvatarView
+                    android:id="@+id/m_poke_face"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center" />
+
+                <TextView
+                    android:id="@+id/m_poke_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="18dp"
+                    android:layout_gravity="top|end"
+                    android:background="@drawable/count_bg"
+                    android:gravity="center"
+                    android:minWidth="18dp"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11sp" />
+            </FrameLayout>
+
+            <ImageView
+                android:id="@+id/m_sync"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/icon_ripple"
+                android:contentDescription="Sync now"
+                android:padding="10dp"
+                android:src="@drawable/ic_refresh" />
+        </LinearLayout>
+
+        <!-- Update banner -->
+        <LinearLayout
+            android:id="@+id/m_update_banner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/card_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="6dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/m_update_text"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/m_update_btn"
+                style="@style/Covelit.Button.Primary"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:tag="accent"
+                android:text="Update"
+                android:textSize="13sp" />
+
+            <ImageView
+                android:id="@+id/m_update_close"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/icon_ripple"
+                android:contentDescription="Close"
+                android:padding="9dp"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+
+        <ScrollView
+            android:id="@+id/m_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:id="@+id/m_root"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="16dp">
+
+                <TextView
+                    android:id="@+id/m_screen_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/text"
+                    android:textSize="22sp"
+                    android:visibility="gone" />
+
+                <!-- Tasks -->
+                <LinearLayout
+                    android:id="@+id/m_tasks_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/card_bg"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <app.covelit.PriorityBarView
+                        android:id="@+id/m_bar"
+                        android:layout_width="match_parent"
+                        android:layout_height="8dp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/m_label"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:textColor="@color/text_muted"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/m_synced"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/text_faint"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/m_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:id="@+id/m_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingTop="18dp"
+                        android:paddingBottom="18dp"
+                        android:text="@string/all_clear"
+                        android:textColor="@color/text_muted"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/m_add"
+                        style="@style/Covelit.Button.Primary"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="12dp"
+                        android:text="+  Add task" />
+
+                    <TextView
+                        android:id="@+id/m_hint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center"
+                        android:text="Tap the circle to finish a task, the badge to change priority, and hold a task to delete it."
+                        android:textColor="@color/text_faint"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+
+                <!-- Calendar / Meets -->
+                <LinearLayout
+                    android:id="@+id/m_cal_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/card_bg"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="Calendar &amp; Meets"
+                        android:textColor="@color/text"
+                        android:textSize="15sp" />
+
+                    <LinearLayout
+                        android:id="@+id/m_cal_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:id="@+id/m_cal_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textColor="@color/text_muted"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/m_cal_allow"
+                        style="@style/Covelit.Button"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="8dp"
+                        android:tag="accent_text"
+                        android:text="Show my meetings"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <!-- Incentive Tracker: the card opens Campaigns, the small button opens the Sheet -->
+                <LinearLayout
+                    android:id="@+id/m_inc_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/card_bg"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="@drawable/row_ripple"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="12dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Incentive Tracker"
+                            android:textColor="@color/text_muted"
+                            android:textSize="12.5sp" />
+
+                        <TextView
+                            android:id="@+id/m_inc_amount"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:tag="accent_text"
+                            android:textColor="@color/copper_light"
+                            android:textSize="24sp" />
+
+                        <TextView
+                            android:id="@+id/m_inc_counter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/text_muted"
+                            android:textSize="12.5sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/m_inc_sheet"
+                        style="@style/Covelit.Button"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:text="Open Sheet"
+                        android:textSize="12.5sp" />
+                </LinearLayout>
+
+                <!-- Campaigns -->
+                <LinearLayout
+                    android:id="@+id/m_campaigns_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/card_bg"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/m_c_counter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="– / –"
+                                android:textColor="@color/text"
+                                android:textSize="26sp" />
+
+                            <TextView
+                                android:id="@+id/m_c_month"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="delivered / total in pipeline"
+                                android:textColor="@color/text_faint"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/m_c_incentive"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:textColor="@color/ok"
+                                android:textSize="13.5sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/m_c_sheet"
+                            style="@style/Covelit.Button"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:text="Open Sheet"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/m_cf_all"
+                            style="@style/Covelit.Chip"
+                            android:layout_height="34dp"
+                            android:text="All" />
+
+                        <TextView
+                            android:id="@+id/m_cf_pipeline"
+                            style="@style/Covelit.Chip"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="6dp"
+                            android:text="In Pipeline" />
+
+                        <TextView
+                            android:id="@+id/m_cf_pending"
+                            style="@style/Covelit.Chip"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1.4"
+                            android:text="Accounts Pending" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/m_c_add"
+                        style="@style/Covelit.Button"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="12dp"
+                        android:tag="accent_text"
+                        android:text="+ Add campaign" />
+
+                    <LinearLayout
+                        android:id="@+id/m_ca_form"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/item_bg"
+                        android:orientation="vertical"
+                        android:padding="12dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="New campaign row"
+                            android:textColor="@color/text"
+                            android:textSize="15sp" />
+
+                        <EditText
+                            android:id="@+id/m_ca_campaign"
+                            style="@style/Covelit.Field"
+                            android:layout_marginTop="10dp"
+                            android:hint="Campaign name"
+                            android:importantForAutofill="no"
+                            android:inputType="textCapWords" />
+
+                        <EditText
+                            android:id="@+id/m_ca_name"
+                            style="@style/Covelit.Field"
+                            android:layout_marginTop="8dp"
+                            android:hint="Creator name"
+                            android:importantForAutofill="no"
+                            android:inputType="textPersonName|textCapWords" />
+
+                        <EditText
+                            android:id="@+id/m_ca_profile"
+                            style="@style/Covelit.Field"
+                            android:layout_marginTop="8dp"
+                            android:hint="Profile link (optional)"
+                            android:importantForAutofill="no"
+                            android:inputType="textUri" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/m_ca_deliverable"
+                                style="@style/Covelit.Field"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:hint="Deliverable (e.g. 1 Reel)"
+                                android:importantForAutofill="no"
+                                android:inputType="textCapSentences" />
+
+                            <TextView
+                                android:id="@+id/m_ca_platform"
+                                style="@style/Covelit.Button"
+                                android:layout_width="wrap_content"
+                                android:layout_height="46dp"
+                                android:layout_marginStart="8dp"
+                                android:text="IG ▾" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/m_ca_paid"
+                                style="@style/Covelit.Chip"
+                                android:text="Paid" />
+
+                            <TextView
+                                android:id="@+id/m_ca_barter"
+                                style="@style/Covelit.Chip"
+                                android:layout_marginStart="6dp"
+                                android:text="Barter" />
+
+                            <TextView
+                                android:id="@+id/m_ca_foc"
+                                style="@style/Covelit.Chip"
+                                android:layout_marginStart="6dp"
+                                android:text="FOC" />
+                        </LinearLayout>
+
+                        <EditText
+                            android:id="@+id/m_ca_amount"
+                            style="@style/Covelit.Field"
+                            android:layout_marginTop="8dp"
+                            android:hint="Amount in ₹ (optional)"
+                            android:importantForAutofill="no"
+                            android:inputType="numberDecimal" />
+
+                        <TextView
+                            android:id="@+id/m_ca_note"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="No invoice required for Barter/FOC deals."
+                            android:textColor="@color/text_faint"
+                            android:textSize="12sp"
+                            android:visibility="gone" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/m_ca_cancel"
+                                style="@style/Covelit.Button"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:text="Cancel" />
+
+                            <TextView
+                                android:id="@+id/m_ca_save"
+                                style="@style/Covelit.Button.Primary"
+                                android:layout_width="0dp"
+                                android:layout_marginStart="10dp"
+                                android:layout_weight="1"
+                                android:tag="accent"
+                                android:text="Add to Sheet" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/m_c_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:id="@+id/m_c_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingTop="18dp"
+                        android:paddingBottom="18dp"
+                        android:textColor="@color/text_muted"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+
+                <!-- Team -->
+                <LinearLayout
+                    android:id="@+id/m_team_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/m_pokes_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/card_bg"
+                        android:orientation="vertical"
+                        android:padding="14dp"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="Pokes for you"
+                                android:textColor="@color/text"
+                                android:textSize="15sp" />
+
+                            <TextView
+                                android:id="@+id/m_pokes_clear_all"
+                                style="@style/Covelit.Button"
+                                android:layout_width="wrap_content"
+                                android:layout_height="34dp"
+                                android:text="Clear all"
+                                android:textSize="12.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/m_pokes_list"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/card_bg"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:id="@+id/m_team_hint"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Tap Poke to cycle Low, Mid, High, then off. Only the level you stop on is sent."
+                            android:textColor="@color/text_muted"
+                            android:textSize="12.5sp" />
+
+                        <LinearLayout
+                            android:id="@+id/m_team_list"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical" />
+
+                        <TextView
+                            android:id="@+id/m_team_empty"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:textColor="@color/text_muted"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Links -->
+                <LinearLayout
+                    android:id="@+id/m_links_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/card_bg"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <EditText
+                        android:id="@+id/m_link_name"
+                        style="@style/Covelit.Field"
+                        android:hint="Name, like Brief folder"
+                        android:importantForAutofill="no"
+                        android:inputType="textCapSentences"
+                        android:maxLength="60"
+                        android:singleLine="true" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/m_link_url"
+                            style="@style/Covelit.Field"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:hint="Paste a link"
+                            android:importantForAutofill="no"
+                            android:inputType="textUri"
+                            android:singleLine="true" />
+
+                        <TextView
+                            android:id="@+id/m_link_add"
+                            style="@style/Covelit.Button.Primary"
+                            android:layout_width="wrap_content"
+                            android:layout_height="46dp"
+                            android:layout_marginStart="8dp"
+                            android:text="Add" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/m_link_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:id="@+id/m_link_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingTop="14dp"
+                        android:paddingBottom="14dp"
+                        android:text="Add the links you open every day. They show here and on your PC as one-tap buttons."
+                        android:textColor="@color/text_muted"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <!-- Clips -->
+                <LinearLayout
+                    android:id="@+id/m_clips_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/card_bg"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/m_f_recent"
+                            style="@style/Covelit.Chip"
+                            android:layout_height="34dp"
+                            android:text="Recent" />
+
+                        <TextView
+                            android:id="@+id/m_f_templates"
+                            style="@style/Covelit.Chip"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="6dp"
+                            android:text="Templates" />
+
+                        <TextView
+                            android:id="@+id/m_f_links"
+                            style="@style/Covelit.Chip"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="6dp"
+                            android:text="Links" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/m_paste_save"
+                        style="@style/Covelit.Button.Primary"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="12dp"
+                        android:text="Paste &amp; Save" />
+
+                    <LinearLayout
+                        android:id="@+id/m_clip_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:id="@+id/m_clip_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingTop="18dp"
+                        android:paddingBottom="18dp"
+                        android:textColor="@color/text_muted"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:text="Tap a clip to copy it. Pins, templates and links you save on your PC show up here too."
+                        android:textColor="@color/text_faint"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- Shelf -->
+                <LinearLayout
+                    android:id="@+id/m_shelf_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/card_bg"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/m_upload"
+                        style="@style/Covelit.Button.Primary"
+                        android:layout_width="match_parent"
+                        android:text="Upload file" />
+
+                    <TextView
+                        android:id="@+id/m_shelf_status"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:textColor="@color/text_muted"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/m_shelf_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:id="@+id/m_shelf_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingTop="18dp"
+                        android:paddingBottom="18dp"
+                        android:textColor="@color/text_muted"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:text="Files in CovelitSync/shelf in your Google Drive. Tap one to open it. Phone uploads can be up to 15 MB."
+                        android:textColor="@color/text_faint"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+
+                <!-- Settings -->
+                <LinearLayout
+                    android:id="@+id/m_settings_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:background="@drawable/card_bg"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="Theme"
+                            android:textColor="@color/text"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="The same themes as Covelit on your PC."
+                            android:textColor="@color/text_muted"
+                            android:textSize="12.5sp" />
+
+                        <LinearLayout
+                            android:id="@+id/m_theme_list"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:background="@drawable/card_bg"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="Connect &amp; sync"
+                            android:textColor="@color/text"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:id="@+id/m_set_account"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:textColor="@color/text_muted"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/m_set_push"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:textColor="@color/text_muted"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/m_set_push_btn"
+                            style="@style/Covelit.Button"
+                            android:layout_width="match_parent"
+                            android:layout_marginTop="8dp"
+                            android:text="Turn on poke alerts"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/m_set_sync"
+                            style="@style/Covelit.Button"
+                            android:layout_width="match_parent"
+                            android:layout_marginTop="8dp"
+                            android:text="Sync everything now" />
+
+                        <TextView
+                            android:id="@+id/m_pin"
+                            style="@style/Covelit.Button"
+                            android:layout_width="match_parent"
+                            android:layout_marginTop="8dp"
+                            android:text="Add the widget to your home screen" />
+
+                        <TextView
+                            android:id="@+id/m_signout"
+                            style="@style/Covelit.Button"
+                            android:layout_width="match_parent"
+                            android:layout_marginTop="8dp"
+                            android:text="Sign out"
+                            android:textColor="@color/warn" />
+
+                        <TextView
+                            android:id="@+id/m_adv_toggle"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/row_ripple"
+                            android:gravity="center_vertical"
+                            android:text="Advanced (admin) ▸"
+                            android:textColor="@color/text_faint"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/m_adv"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:background="@drawable/card_bg"
+                            android:orientation="vertical"
+                            android:padding="16dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="Team Web app URL"
+                                android:textColor="@color/text"
+                                android:textSize="15sp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="Leave empty to use the one built into this app. Ends with /exec."
+                                android:textColor="@color/text_muted"
+                                android:textSize="12.5sp" />
+
+                            <EditText
+                                android:id="@+id/m_team_url"
+                                style="@style/Covelit.Field"
+                                android:layout_marginTop="8dp"
+                                android:hint="https://script.google.com/macros/s/…/exec"
+                                android:importantForAutofill="no"
+                                android:inputType="textUri"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/m_team_url_save"
+                                style="@style/Covelit.Button"
+                                android:layout_width="match_parent"
+                                android:layout_marginTop="8dp"
+                                android:text="Save team URL" />
+                        </LinearLayout>
+
+                    <!-- Connection -->
+                    <LinearLayout
+                        android:id="@+id/m_conn_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/card_bg"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="Connect to your PC"
+                            android:textColor="@color/text"
+                            android:textSize="17sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Paste the Web app URL of your Covelit Sync script and your phone secret. On your PC, both are in Covelit Settings › Google Drive Sync."
+                            android:textColor="@color/text_muted"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:layout_marginBottom="6dp"
+                            android:text="Web app URL"
+                            android:textColor="@color/text_muted"
+                            android:textSize="12sp" />
+
+                        <EditText
+                            android:id="@+id/m_url"
+                            style="@style/Covelit.Field"
+                            android:hint="https://script.google.com/macros/s/…/exec"
+                            android:importantForAutofill="no"
+                            android:inputType="textUri"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:layout_marginBottom="6dp"
+                            android:text="Phone secret"
+                            android:textColor="@color/text_muted"
+                            android:textSize="12sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/m_secret"
+                                style="@style/Covelit.Field"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:fontFamily="monospace"
+                                android:hint="Phone secret"
+                                android:importantForAutofill="no"
+                                android:inputType="textPassword" />
+
+                            <TextView
+                                android:id="@+id/m_show"
+                                style="@style/Covelit.Button"
+                                android:layout_width="wrap_content"
+                                android:layout_height="46dp"
+                                android:layout_marginStart="8dp"
+                                android:text="Show" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/m_test"
+                                style="@style/Covelit.Button"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:text="Test connection" />
+
+                            <TextView
+                                android:id="@+id/m_save"
+                                style="@style/Covelit.Button.Primary"
+                                android:layout_width="0dp"
+                                android:layout_marginStart="10dp"
+                                android:layout_weight="1"
+                                android:text="Save" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/m_status"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:textColor="@color/text_muted"
+                            android:textSize="13sp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Footer -->
+                <LinearLayout
+                    android:id="@+id/m_footer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/m_last_synced"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/text_faint"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/m_refresh_all"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:background="@drawable/icon_ripple"
+                            android:fontFamily="sans-serif-medium"
+                            android:gravity="center"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:tag="accent_text"
+                            android:text="Refresh"
+                            android:textColor="@color/copper_light"
+                            android:textSize="12.5sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/m_powered"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Covelit powered by Horus media"
+                        android:textColor="@color/text_faint"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
+
+    <View
+        android:id="@+id/m_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="#B3000000"
+        android:clickable="true"
+        android:contentDescription="Close menu"
+        android:focusable="true"
+        android:visibility="gone" />
+
+    <!-- Slide-out menu -->
+    <ScrollView
+        android:id="@+id/m_drawer"
+        android:layout_width="304dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:background="@drawable/drawer_bg"
+        android:clickable="true"
+        android:elevation="16dp"
+        android:focusable="true"
+        android:visibility="invisible">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="16dp">
+
+            <!-- Visiting card -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="128dp">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Horus Media team"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/team_cover" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/cover_fade" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="18dp"
+                android:layout_marginTop="-46dp">
+
+                <app.covelit.AvatarView
+                    android:id="@+id/m_d_dp"
+                    android:layout_width="88dp"
+                    android:layout_height="88dp"
+                    android:contentDescription="Change your picture" />
+
+                <ImageView
+                    android:id="@+id/m_d_dp_edit"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_gravity="bottom|end"
+                    android:background="@drawable/edit_badge"
+                    android:contentDescription="Change your picture"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_edit" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/m_d_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="18dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginEnd="18dp"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/text"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/m_d_designation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="18dp"
+                android:layout_marginEnd="18dp"
+                android:tag="accent_text"
+                android:textColor="@color/copper_light"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/m_d_copy"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginEnd="10dp"
+                android:orientation="vertical" />
+
+            <!-- Availability -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginEnd="14dp"
+                android:background="@drawable/card_bg"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/m_d_avail_dot"
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
+                        android:background="@drawable/dot_pending" />
+
+                    <TextView
+                        android:id="@+id/m_d_avail_label"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:textColor="@color/text"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/m_d_avail_btn"
+                        style="@style/Covelit.Button"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:textSize="12.5sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/m_d_cover_btn"
+                    style="@style/Covelit.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="8dp"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Mini Incentive Tracker -->
+            <LinearLayout
+                android:id="@+id/m_d_inc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginEnd="14dp"
+                android:background="@drawable/card_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="@drawable/row_ripple"
+                android:orientation="vertical"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    android:id="@+id/m_d_inc_amount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:tag="accent_text"
+                    android:textColor="@color/copper_light"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/m_d_inc_counter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/m_d_nav"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:text="Covelit powered by Horus media"
+                android:textColor="@color/text_faint"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

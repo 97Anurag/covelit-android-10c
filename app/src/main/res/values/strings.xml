@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Covelit</string>
+    <string name="widget_name">Covelit</string>
+    <string name="widget_desc">Deliverables counter, your To-Do list, next meeting and availability, with quick add, Save Clip and Open Sheet.</string>
+    <string name="open_sheet">Open POC Sheet</string>
+    <string name="syncing">Syncing…</string>
+    <string name="left_count">%1$d left</string>
+    <string name="all_clear">All clear. Nothing left to do.</string>
+    <string name="tap_to_connect">Tap here to sign in to Covelit</string>
+    <string name="add_task">Add task</string>
+    <string name="paste">Save Clip</string>
+    <string name="shelf">Open Shelf</string>
+    <string name="tile_label">Save Clip</string>
+    <string name="share_label">Covelit</string>
+    <string name="mic">Speak a task</string>
+    <string name="refresh">Refresh</string>
+    <string name="mark_done">Mark done: %1$s</string>
+    <string name="quick_title">Add to Covelit</string>
+    <string name="quick_hint">Task, link or note</string>
+    <string name="priority">Priority</string>
+    <string name="send_inbox">Save to Clips</string>
+    <string name="high">High</string>
+    <string name="medium">Medium</string>
+    <string name="low">Low</string>
+    <string name="connect_first">Sign in to Covelit first</string>
+</resources>
