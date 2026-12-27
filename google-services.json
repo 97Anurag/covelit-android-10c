@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "937512941014",
+    "project_id": "covelit",
+    "storage_bucket": "covelit.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:937512941014:android:b89f6d6033e719070fa077",
+        "android_client_info": {
+          "package_name": "app.covelit.widget"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKwA8fMfs3R2-H3NmG124MjtQKIjI0W1Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
