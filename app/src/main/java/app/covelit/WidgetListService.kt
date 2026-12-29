@@ -17,7 +17,8 @@ class WidgetListService : RemoteViewsService() {
         override fun onDestroy() = Unit
 
         override fun onDataSetChanged() {
-            items = Todo.sorted(Store(context).todos.filter { !it.completed })
+            // The same rows the header counted (falls back to the store if the widget hasn't drawn yet).
+            items = CovelitWidget.snapshot ?: Todo.sorted(Store(context).todos.filter { !it.completed })
         }
 
         override fun getCount() = items.size

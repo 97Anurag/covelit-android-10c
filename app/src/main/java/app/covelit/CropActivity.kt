@@ -112,6 +112,7 @@ class CropActivity : Activity() {
             } catch (e: IOException) {
                 toast("Can't reach Google. Check your internet and try again.")
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 toast("Couldn't upload it: ${e.message}")
             } finally {
                 busy = false
@@ -139,6 +140,7 @@ class CropActivity : Activity() {
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             null
         }
     }

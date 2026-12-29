@@ -43,17 +43,23 @@
 
             <FrameLayout
                 android:id="@+id/m_poke_badge"
-                android:layout_width="48dp"
+                android:layout_width="wrap_content"
                 android:layout_height="48dp"
                 android:background="@drawable/icon_ripple"
                 android:contentDescription="Pokes for you. Open Team"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
                 android:visibility="gone">
 
-                <app.covelit.AvatarView
-                    android:id="@+id/m_poke_face"
-                    android:layout_width="40dp"
+                <!-- Every poke for you, stacked: the strongest in front -->
+                <ImageView
+                    android:id="@+id/m_poke_stack"
+                    android:layout_width="wrap_content"
                     android:layout_height="40dp"
-                    android:layout_gravity="center" />
+                    android:layout_gravity="center"
+                    android:adjustViewBounds="true"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitCenter" />
 
                 <TextView
                     android:id="@+id/m_poke_count"
@@ -1025,7 +1031,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Paste the Web app URL of your Covelit Sync script and your phone secret. On your PC, both are in Covelit Settings › Google Drive Sync."
+                            android:text="Paste your phone secret (Covelit PC › Settings › Google Drive Sync). Leave the Web app URL empty to use the Team Web app URL. Saved for your account only, and back when you sign in again."
                             android:textColor="@color/text_muted"
                             android:textSize="13sp" />
 
@@ -1041,7 +1047,7 @@
                         <EditText
                             android:id="@+id/m_url"
                             style="@style/Covelit.Field"
-                            android:hint="https://script.google.com/macros/s/…/exec"
+                            android:hint="Empty = use the Team Web app URL"
                             android:importantForAutofill="no"
                             android:inputType="textUri"
                             android:textSize="13sp" />
@@ -1151,14 +1157,32 @@
                             android:textSize="12.5sp" />
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/m_powered"
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
                         android:layout_marginTop="2dp"
-                        android:text="Covelit powered by Horus media"
-                        android:textColor="@color/text_faint"
-                        android:textSize="12sp" />
+                        android:id="@+id/m_powered"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:layout_width="wrap_content"
+                            android:layout_height="14dp"
+                            android:adjustViewBounds="true"
+                            android:layout_marginEnd="6dp"
+                            android:contentDescription="Horus Media"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/horus_logo"
+                            android:tag="horus_logo" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="powered by Horus Media"
+                            android:textColor="@color/text_faint"
+                            android:textSize="12sp" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
@@ -1209,6 +1233,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:background="@drawable/cover_fade" />
+
+                <ImageView
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_gravity="top|end"
+                    android:layout_margin="12dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="Horus Media"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/horus_logo"
+                    android:tag="horus_logo" />
             </FrameLayout>
 
             <FrameLayout
@@ -1358,14 +1393,31 @@
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp" />
 
-            <TextView
-                android:layout_width="match_parent"
+            <LinearLayout
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
                 android:layout_marginTop="14dp"
-                android:gravity="center"
-                android:text="Covelit powered by Horus media"
-                android:textColor="@color/text_faint"
-                android:textSize="12sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="wrap_content"
+                    android:layout_height="14dp"
+                    android:adjustViewBounds="true"
+                    android:layout_marginEnd="6dp"
+                    android:contentDescription="Horus Media"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/horus_logo"
+                    android:tag="horus_logo" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="powered by Horus Media"
+                    android:textColor="@color/text_faint"
+                    android:textSize="12sp" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 </FrameLayout>

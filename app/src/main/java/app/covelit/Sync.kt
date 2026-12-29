@@ -31,19 +31,22 @@ object Sync {
     private const val TEAM_QUEUE = "covelit-team"
     /** Ids of items kept on this phone only (no personal sync set up). */
     const val PHONE = "phone-"
-    private val TODO_ACTIONS = setOf("list", "add", "toggle", "cycle", "delete")
+    private const val TODO_QUEUE = "covelit-todos"
+    private val TODO_ACTIONS = setOf("list", "todo_sync")
+    /** Guards every read-modify-write of the To-Do list and its waiting changes (taps and the worker run at once). */
+    val TODO_LOCK = Any()
     fun isTodoAction(action: String) = action in TODO_ACTIONS
 
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     private fun personal(context: Context) = Store(context).isConfigured
 
-    fun refresh(context: Context) { if (personal(context)) enqueue(context, "list") }
+    fun refresh(context: Context) { if (personal(context)) enqueue(context, "list", queue = TODO_QUEUE) }
 
     /** The widget's refresh: tasks, then the counter, your availability and next meeting. */
     fun refreshWidget(context: Context) {
         val store = Store(context)
-        if (store.isConfigured) { enqueue(context, "list"); enqueue(context, "dashboard") }
+        if (store.isConfigured) { enqueue(context, "list", queue = TODO_QUEUE); enqueue(context, "dashboard") }
         if (store.signedIn) { enqueue(context, "campaigns_list"); refreshTeam(context) }
     }
 
@@ -51,7 +54,7 @@ object Sync {
     fun refreshAll(context: Context) {
         val store = Store(context)
         if (store.isConfigured) {
-            enqueue(context, "list")
+            enqueue(context, "list", queue = TODO_QUEUE)
             enqueue(context, "links_list")
             enqueue(context, "dashboard")
         }
@@ -129,24 +132,62 @@ object Sync {
     }
 
     fun add(context: Context, text: String, priority: Priority) {
-        val now = java.time.Instant.now().toString()
-        val synced = personal(context)
-        Store(context).update {
-            it.add(Todo((if (synced) "local-" else PHONE) + UUID.randomUUID(), text.trim(), priority, false, now, now))
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        if (!personal(context)) {
+            val now = java.time.Instant.now().toString()
+            synchronized(TODO_LOCK) { Store(context).update { it.add(Todo(PHONE + UUID.randomUUID(), clean, priority, false, now, now)) } }
+            CovelitWidget.updateAll(context)
+            return
         }
-        CovelitWidget.updateAll(context)
-        if (synced) enqueue(context, "add", text = text.trim(), priority = priority.label)
+        queueTodo(context, TodoOp(TodoOp.newId(), "add", clientId = TodoOp.newId(), text = clean, priority = priority.label))
     }
 
     /** Your drag order. Only the moved task changes (it takes a key between its new neighbours), like Covelit PC. */
     fun reorder(context: Context, id: String, order: Double) {
-        if (id.startsWith("local-") || !order.isFinite()) return
-        Store(context).update { list ->
-            val i = list.indexOfFirst { it.id == id }
-            if (i >= 0) list[i] = list[i].copy(order = order)
+        if (!order.isFinite()) return
+        todoChange(context, id, { it.copy(order = order) }) { TodoOp(TodoOp.newId(), "order", id = id, order = order) }
+    }
+
+    /**
+     * One To-Do change: shown at once, saved in the waiting list (so no answer from Google can undo it),
+     * then sent with any others in one todo_batch about half a second later.
+     */
+    private fun queueTodo(context: Context, op: TodoOp) {
+        val store = Store(context)
+        synchronized(TODO_LOCK) {
+            store.todoOps = store.todoOps + op
+            store.todos = TodoOp.overlay(store.todos, listOf(op))
         }
         CovelitWidget.updateAll(context)
-        if (!id.startsWith(PHONE)) enqueue(context, "todo_order", id = id, extra = mapOf("order" to order.toString()))
+        enqueue(context, "todo_sync", queue = TODO_QUEUE, delayMs = 500)
+    }
+
+    /** Phone-only tasks change here; synced ones go through the waiting list. Tasks still being added can't change yet. */
+    private fun todoChange(context: Context, id: String, local: (Todo) -> Todo, op: () -> TodoOp) {
+        if (id.startsWith("local-")) return
+        if (id.startsWith(PHONE) || !personal(context)) {
+            synchronized(TODO_LOCK) {
+                Store(context).update { list -> val i = list.indexOfFirst { it.id == id }; if (i >= 0) list[i] = local(list[i]) }
+            }
+            CovelitWidget.updateAll(context)
+            return
+        }
+        queueTodo(context, op())
+    }
+
+    /**
+     * Google's list with every still-waiting change applied on top. [askedAt] is when the request left: a list asked
+     * for before your last saved batch is older than what you see, so it is ignored.
+     */
+    fun applyServerTodos(store: Store, arr: org.json.JSONArray, askedAt: Long = Long.MAX_VALUE, wrote: Boolean = false) {
+        synchronized(TODO_LOCK) {
+            if (!wrote && askedAt < store.lastTodoWrite) return
+            if (wrote) store.lastTodoWrite = System.currentTimeMillis()
+            store.todosServerJson = arr.toString()
+            store.todos = TodoOp.overlay(Todo.listFrom(arr), store.todoOps)
+        }
+        store.lastSynced = System.currentTimeMillis()
     }
 
     /** Personal sync was just set up: send what you kept on this phone to your own Drive, once. */
@@ -164,14 +205,27 @@ object Sync {
         links.forEach { linkAdd(context, it.name, it.url) }
     }
 
-    fun toggle(context: Context, id: String) = edit(context, "toggle", id) { it.copy(completed = !it.completed) }
-    fun cycle(context: Context, id: String) = edit(context, "cycle", id) { it.copy(priority = it.priority.next()) }
+    /** Sends the state you see (done or not), so two quick taps or a retry can't flip it the wrong way. */
+    fun toggle(context: Context, id: String) {
+        val t = Store(context).todos.firstOrNull { it.id == id } ?: return
+        val done = !t.completed
+        todoChange(context, id, { it.copy(completed = done) }) { TodoOp(TodoOp.newId(), "set", id = id, completed = done) }
+    }
+
+    fun cycle(context: Context, id: String) {
+        val t = Store(context).todos.firstOrNull { it.id == id } ?: return
+        val next = t.priority.next()
+        todoChange(context, id, { it.copy(priority = next) }) { TodoOp(TodoOp.newId(), "priority", id = id, priority = next.label) }
+    }
 
     fun delete(context: Context, id: String) {
         if (id.startsWith("local-")) return
-        Store(context).update { list -> list.removeAll { it.id == id } }
-        CovelitWidget.updateAll(context)
-        if (!id.startsWith(PHONE)) enqueue(context, "delete", id = id)
+        if (id.startsWith(PHONE) || !personal(context)) {
+            synchronized(TODO_LOCK) { Store(context).update { list -> list.removeAll { it.id == id } } }
+            CovelitWidget.updateAll(context)
+            return
+        }
+        queueTodo(context, TodoOp(TodoOp.newId(), "delete", id = id))
     }
 
     // ---------- Clips ----------
@@ -227,19 +281,9 @@ object Sync {
         )
     }
 
-    private fun edit(context: Context, action: String, id: String, change: (Todo) -> Todo) {
-        if (id.startsWith("local-")) return // still on its way to Google
-        Store(context).update { list ->
-            val i = list.indexOfFirst { it.id == id }
-            if (i >= 0) list[i] = change(list[i])
-        }
-        CovelitWidget.updateAll(context)
-        if (!id.startsWith(PHONE)) enqueue(context, action, id = id)
-    }
-
     private fun enqueue(
         context: Context, action: String, id: String = "", text: String = "", priority: String = "",
-        extra: Map<String, String> = emptyMap(), queue: String = QUEUE,
+        extra: Map<String, String> = emptyMap(), queue: String = QUEUE, delayMs: Long = 0,
     ) {
         val data = Data.Builder()
             .putString("action", action).putString("id", id).putString("text", text).putString("priority", priority)
@@ -247,7 +291,8 @@ object Sync {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setInputData(data.build())
             .setConstraints(online)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
+            .also { if (delayMs > 0) it.setInitialDelay(delayMs, TimeUnit.MILLISECONDS) }
             .build()
         WorkManager.getInstance(context)
             .enqueueUniqueWork(queue, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
@@ -270,7 +315,7 @@ object Sync {
     /** Sign-out: drop everything still waiting to go to Google. */
     fun cancelAll(context: Context) {
         val wm = WorkManager.getInstance(context)
-        listOf(QUEUE, SHELF_QUEUE, TEAM_QUEUE, PERIODIC).forEach { wm.cancelUniqueWork(it) }
+        listOf(QUEUE, SHELF_QUEUE, TEAM_QUEUE, TODO_QUEUE, PERIODIC).forEach { wm.cancelUniqueWork(it) }
     }
 
     fun toast(context: Context, message: String) {
@@ -310,16 +355,25 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             store.syncing = true
             CovelitWidget.updateAll(ctx)
         }
+        var sentOps: List<TodoOp> = emptyList()
         try {
+            // All waiting To-Do changes go up together; later workers in the queue find nothing left and stop.
+            val askedAt = System.currentTimeMillis()
+            sentOps = if (action == "todo_sync") synchronized(Sync.TODO_LOCK) { store.todoOps } else emptyList()
+            if (action == "todo_sync" && sentOps.isEmpty()) return Result.success()
             val json = when {
+                action == "todo_sync" -> CovelitApi.call(store.personalUrl, store.secret, "todo_batch",
+                    mapOf("ops" to org.json.JSONArray().also { a -> sentOps.forEach { a.put(it.toWire()) } }.toString()))
                 action == "shelf_upload" || action == "invoice_upload" -> upload(store, staged, params, action)
                 team -> CovelitApi.session(store.teamUrl, store.token, action, params)
-                else -> CovelitApi.call(store.url, store.secret, action, params)
+                else -> CovelitApi.call(store.personalUrl, store.secret, action, params)
             }
-            json.optJSONArray("todos")?.let {
-                store.todos = Todo.listFrom(it)
-                store.lastSynced = System.currentTimeMillis()
+            if (sentOps.isNotEmpty()) synchronized(Sync.TODO_LOCK) {
+                val sent = sentOps.map { it.opId }.toSet()
+                store.todoOps = store.todoOps.filter { it.opId !in sent }
             }
+            json.optJSONArray("todos")?.let { Sync.applyServerTodos(store, it, askedAt, wrote = sentOps.isNotEmpty()) }
+            store.lastSuccess = System.currentTimeMillis()
             json.optJSONArray("clips")?.let { arr ->
                 // Keep items still waiting in the queue, but not the one that was just saved.
                 val pending = store.clips.filter { it.pending && !(action == "clip_add" && it.text == params["text"]) }
@@ -330,14 +384,15 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             TeamSync.apply(ctx, store, action, json, params)
             if (background && action == "list") {
                 // The widget's counter, availability and next meeting refresh with the tasks.
-                try { applyPhase9(store, "dashboard", CovelitApi.call(store.url, store.secret, "dashboard"), params) } catch (_: Exception) { }
+                try { applyPhase9(store, "dashboard", CovelitApi.call(store.personalUrl, store.secret, "dashboard"), params) } catch (_: Exception) { }
                 if (store.signedIn) Sync.refreshWidget(ctx)
             }
             if (todo) store.lastError = ""
             json.optString("message").takeIf { it.isNotBlank() && !background && action != "dashboard" }?.let { Sync.toast(ctx, it) }
-            if (action == "add") Sync.toast(ctx, "Task added")
             finishUpload(store, staged, params)
             return Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e // WorkManager stopped this job (for example at sign-out): nothing to show
         } catch (e: SignedOutException) {
             // DEACTIVATED (wipe) or an ended session, from any team action.
             if (team || e.wipe) Session.signOut(ctx, e.wipe, e.message ?: "")
@@ -348,6 +403,11 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             if (action == "getTeamStatus") store.teamError = message
             if (e.code == "OWNER_ONLY") store.lastError = "Personal sync needs your own Covelit Sync script. See Settings"
             if (todo) store.lastError = message
+            if (sentOps.isNotEmpty()) synchronized(Sync.TODO_LOCK) {
+                // Google refused these changes (a fix is needed): drop them, then show what Google really has.
+                val sent = sentOps.map { it.opId }.toSet()
+                store.todoOps = store.todoOps.filter { it.opId !in sent }
+            }
             if (action == "campaigns_list") store.campaignsError = message
             if (action == "links_list") store.linksError = message
             if (!background && action !in READS) Sync.toast(ctx, message)
@@ -356,6 +416,12 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             finishUpload(store, staged, params)
             return Result.success() // a fix is needed, retrying won't help
         } catch (e: IOException) {
+            if (action == "todo_sync") {
+                // Offline or Google busy: the changes stay waiting (and on screen) and go with the next try.
+                if (runAttemptCount < 8) return Result.retry()
+                store.lastError = "Waiting for the internet. Your changes will sync"
+                return Result.success()
+            }
             if (runAttemptCount < 4) return Result.retry()
             if (todo) store.lastError = "Can't reach Google. Tap refresh to try again"
             if (!background && !action.endsWith("list") && action !in READS) Sync.toast(ctx, "Couldn't reach Google. Your change wasn't saved")
@@ -382,7 +448,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (staged.length() > ShelfFile.PHONE_LIMIT) throw CovelitException(ShelfFile.TOO_BIG)
         params["data"] = android.util.Base64.encodeToString(staged.readBytes(), android.util.Base64.NO_WRAP)
         return if (action in CovelitApi.SESSION_ACTIONS) CovelitApi.session(store.teamUrl, store.token, action, params, json = true, timeoutMs = 180_000)
-        else CovelitApi.call(store.url, store.secret, action, params, json = true, timeoutMs = 180_000)
+        else CovelitApi.call(store.personalUrl, store.secret, action, params, json = true, timeoutMs = 180_000)
     }
 
     /** Saves what Phase 9 actions send back: campaigns, links, team availability, the widget dashboard. */
@@ -432,16 +498,16 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     private suspend fun reloadQuietly(store: Store, action: String) {
         try {
             when {
-                action.startsWith("clip") -> CovelitApi.call(store.url, store.secret, "clips_list")
+                action.startsWith("clip") -> CovelitApi.call(store.personalUrl, store.secret, "clips_list")
                     .optJSONArray("clips")?.let { store.clips = Clip.listFrom(it) }
-                action.startsWith("shelf") -> CovelitApi.call(store.url, store.secret, "shelf_list")
+                action.startsWith("shelf") -> CovelitApi.call(store.personalUrl, store.secret, "shelf_list")
                     .optJSONArray("shelf")?.let { store.shelf = ShelfFile.listFrom(it) }
                 action.startsWith("campaign") || action == "invoice_upload" ->
                     applyPhase9(store, "campaigns_list", CovelitApi.session(store.teamUrl, store.token, "campaigns_list"), emptyMap())
-                action.startsWith("link") -> applyPhase9(store, "links_list", CovelitApi.call(store.url, store.secret, "links_list"), emptyMap())
+                action.startsWith("link") -> applyPhase9(store, "links_list", CovelitApi.call(store.personalUrl, store.secret, "links_list"), emptyMap())
                 action in CovelitApi.SESSION_ACTIONS -> Sync.refreshTeam(applicationContext)
-                else -> CovelitApi.call(store.url, store.secret, "list")
-                    .optJSONArray("todos")?.let { store.todos = Todo.listFrom(it) }
+                else -> CovelitApi.call(store.personalUrl, store.secret, "list")
+                    .optJSONArray("todos")?.let { Sync.applyServerTodos(store, it) }
             }
         } catch (_: Exception) {
         }

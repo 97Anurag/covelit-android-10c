@@ -34,6 +34,7 @@ class LoginActivity : Activity() {
         if (store.signedIn) { openMain(); return }
         setContentView(R.layout.activity_login)
         CovelitTheme.of(store.theme).apply(this, findViewById(R.id.l_root))
+        Branding.hideMissing(findViewById(R.id.l_root))
 
         email = findViewById(R.id.l_email)
         pin = findViewById(R.id.l_pin)
@@ -45,8 +46,6 @@ class LoginActivity : Activity() {
 
         email.setText(store.lastEmail)
         url.setText(store.teamUrlOverride)
-        pUrl.setText(store.url)
-        pSecret.setText(store.secret)
         if (store.lastEmail.isNotBlank()) pin.requestFocus()
 
         val adv = findViewById<View>(R.id.l_adv)
@@ -80,10 +79,8 @@ class LoginActivity : Activity() {
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()) { show("Type your work email"); email.requestFocus(); return }
         if (!Regex("^\\d{6}$").matches(p)) { show("Your PIN has 6 digits"); pin.requestFocus(); return }
         if (teamOverride.isNotEmpty()) CovelitApi.checkUrl(teamOverride)?.let { show(it); return }
-        if (personalUrl.isNotEmpty() || personalSecret.isNotEmpty()) {
-            CovelitApi.checkUrl(personalUrl)?.let { show("Personal sync: $it"); return }
-            if (personalSecret.isEmpty()) { show("Personal sync: paste the phone secret too, or clear both"); return }
-        }
+        if (personalUrl.isNotEmpty()) CovelitApi.checkUrl(personalUrl)?.let { show("Personal sync: $it"); return }
+        if (personalUrl.isNotEmpty() && personalSecret.isEmpty()) { show("Personal sync: paste the phone secret too, or clear the URL"); return }
         val teamUrl = teamOverride.ifBlank { BuildConfig.TEAM_SCRIPT_URL }
         if (teamUrl.isBlank()) { show("Open Advanced and paste the team Web app URL from your admin"); return }
 
@@ -96,9 +93,7 @@ class LoginActivity : Activity() {
                 val json = CovelitApi.login(teamUrl, e, p)
                 store.teamUrlOverride = teamOverride
                 val hadPersonal = store.isConfigured
-                store.url = personalUrl
-                store.secret = personalSecret
-                Session.applyLogin(this@LoginActivity, json, e)
+                Session.applyLogin(this@LoginActivity, json, e, personalUrl, personalSecret)
                 if (store.isConfigured && !hadPersonal) Sync.uploadPhoneItems(this@LoginActivity)
                 openMain()
             } catch (ex: SignedOutException) {
@@ -110,6 +105,7 @@ class LoginActivity : Activity() {
             } catch (ex: IOException) {
                 show("Can't reach Google. Check your internet and try again.")
             } catch (ex: Exception) {
+                if (ex is kotlinx.coroutines.CancellationException) throw ex
                 show("That didn't work: ${ex.message}")
             } finally {
                 busy = false

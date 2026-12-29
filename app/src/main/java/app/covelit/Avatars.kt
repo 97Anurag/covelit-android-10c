@@ -136,6 +136,18 @@ object Avatars {
         return (c and 0xFF000000.toInt()) or ((((c shr 16) and 0xFF) * f).toInt() shl 16) or ((((c shr 8) and 0xFF) * f).toInt() shl 8) or (((c and 0xFF) * f).toInt())
     }
 
+    /** A picture already in memory or on disk (no download), for drawing right now. null = not cached yet. */
+    fun cached(context: Context, id: String, url: String, size: Int): Bitmap? {
+        if (id.isBlank() || !url.startsWith("https://")) return null
+        val k = key(id, url)
+        memory.get(k)?.let { return it }
+        val file = File(dir(context), "$k.png")
+        if (!file.exists()) return null
+        val round = BitmapFactory.decodeFile(file.path)?.let { circle(it, maxOf(size, 256)) } ?: return null
+        memory.put(k, round)
+        return round
+    }
+
     /** Loads off the main thread and hands the picture back on it. */
     fun loadAsync(context: Context, id: String, url: String, size: Int, done: (Bitmap?) -> Unit) {
         if (id.isBlank() || !url.startsWith("https://")) { done(null); return }

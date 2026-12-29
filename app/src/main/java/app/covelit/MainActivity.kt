@@ -110,6 +110,7 @@ class MainActivity : Activity() {
     private var dragging = false
     private var renderQueued = false
     private var pollJob: Job? = null
+    private var pokeStackSignature = ""
     private var meetingsCache: List<Meeting> = emptyList()
     private var meetingsAt = 0L
     private var meetingsLoaded = false
@@ -235,6 +236,7 @@ class MainActivity : Activity() {
         }
 
         buildNav()
+        Branding.hideMissing(findViewById(R.id.m_frame))
         applyTheme()
         selectTab(intent?.getStringExtra(EXTRA_TAB) ?: store.tab, refresh = false)
         Session.registerPush(this)
@@ -294,13 +296,13 @@ class MainActivity : Activity() {
         finish()
     }
 
-    /** Team status every ~40 seconds while the app is open (like the PC pill). */
+    /** Team status and your own To-Do every 15 seconds while the app is open (the PC pill does the same). */
     private fun startPolling() {
         pollJob?.cancel()
         pollJob = scope.launch {
             while (isActive) {
                 TeamSync.poll(applicationContext)
-                delay(40_000)
+                delay(POLL_MS)
             }
         }
     }
@@ -308,7 +310,7 @@ class MainActivity : Activity() {
     private fun applyTheme() {
         theme = CovelitTheme.of(store.theme)
         theme.apply(this, findViewById(R.id.m_frame))
-        drawer.background = theme.background()
+        drawer.background = theme.background(this)
     }
 
     // ---------- Screens & drawer ----------
@@ -431,15 +433,18 @@ class MainActivity : Activity() {
         val badge = findViewById<View>(R.id.m_poke_badge)
         badge.visibility = if (incoming.isEmpty()) View.GONE else View.VISIBLE
         incoming.firstOrNull()?.let { p ->
-            findViewById<AvatarView>(R.id.m_poke_face).apply {
-                ringColor = TeamStatus.levelColor(p.level)
-                bind(p.otherId, p.otherDpUrl, p.otherName)
+            val signature = incoming.joinToString { "${it.otherId}:${it.level}:${it.otherDpUrl}" }
+            if (signature != pokeStackSignature) {
+                pokeStackSignature = signature
+                findViewById<ImageView>(R.id.m_poke_stack).setImageBitmap(
+                    PokeStack.bitmap(this, incoming, (40 * dp).toInt()) { pokeStackSignature = ""; renderTop() })
             }
             findViewById<TextView>(R.id.m_poke_count).apply {
-                visibility = if (incoming.size > 1) View.VISIBLE else View.GONE
-                text = incoming.size.toString()
+                visibility = if (incoming.size > 4) View.VISIBLE else View.GONE
+                text = "+${incoming.size - 4}"
             }
-            badge.contentDescription = "${p.otherName} poked you. Open Team"
+            badge.contentDescription = if (incoming.size == 1) "${p.otherName} poked you. Open Team"
+            else "${incoming.size} pokes for you, ${p.otherName}'s is the strongest. Open Team"
         }
 
         // Update banner
@@ -726,6 +731,11 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun isoAgo(iso: String): String? {
+        val t = try { java.time.Instant.parse(iso).toEpochMilli() } catch (e: Exception) { return null }
+        return agoLong(t)
+    }
+
     private fun rupees(n: Int) = NumberFormat.getIntegerInstance(Locale.forLanguageTag("en-IN")).format(n)
 
     // ---------- Team ----------
@@ -751,7 +761,8 @@ class MainActivity : Activity() {
             val v = inflater.inflate(R.layout.item_teammate, pokesList, false)
             v.findViewById<AvatarView>(R.id.tm_dp).apply { ringColor = TeamStatus.levelColor(p.level); bind(p.otherId, p.otherDpUrl, p.otherName) }
             v.findViewById<TextView>(R.id.tm_name).text = "${p.otherName.ifBlank { "A teammate" }} poked you"
-            v.findViewById<TextView>(R.id.tm_designation).text = "${TeamStatus.levelName(p.level)} priority"
+            v.findViewById<TextView>(R.id.tm_designation).text = "${TeamStatus.levelName(p.level)} priority" +
+                (isoAgo(p.updatedAt)?.let { " · $it" } ?: "")
             v.findViewById<View>(R.id.tm_dot).backgroundTintList = ColorStateList.valueOf(TeamStatus.levelColor(p.level))
             v.findViewById<TextView>(R.id.tm_status).text = status?.team?.firstOrNull { it.employeeId == p.otherId }?.statusText ?: ""
             v.findViewById<View>(R.id.tm_poke).visibility = View.GONE
@@ -947,7 +958,7 @@ class MainActivity : Activity() {
                     withTimeoutOrNull(5_000) {
                         try { CovelitApi.session(store.teamUrl, store.token, "registerFcmToken", mapOf("fcmToken" to "")) } catch (_: Exception) { }
                     }
-                    Session.signOut(this@MainActivity, wipe = true, message = "You're signed out.")
+                    Session.signOut(this@MainActivity, wipe = true, message = "You're signed out.", deactivated = false)
                 }
             }
             .setNegativeButton("Cancel", null)
@@ -1282,7 +1293,7 @@ class MainActivity : Activity() {
         toast("Opening ${f.name}…")
         scope.launch {
             try {
-                val json = CovelitApi.call(store.url, store.secret, "shelf_download", mapOf("id" to f.id), timeoutMs = 120_000)
+                val json = CovelitApi.call(store.personalUrl, store.secret, "shelf_download", mapOf("id" to f.id), timeoutMs = 120_000)
                 val data = json.optString("data")
                 val error = if (data.isEmpty() || json.isNull("data")) {
                     ShelfFiles.openLink(this@MainActivity, json.optString("url").ifBlank { f.webLink })
@@ -1297,6 +1308,7 @@ class MainActivity : Activity() {
             } catch (e: IOException) {
                 toast("Can't reach Google. Check your internet and try again.")
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 toast("Couldn't open it: ${e.message}")
             }
         }
@@ -1328,7 +1340,7 @@ class MainActivity : Activity() {
 
 
     private fun test() {
-        val u = url.text.toString().trim()
+        val u = url.text.toString().trim().ifBlank { store.teamUrl } // empty: the Team Web app URL
         val s = secret.text.toString().trim()
         CovelitApi.checkUrl(u)?.let { showStatus(it, false); return }
         if (s.isEmpty()) { showStatus("Paste your phone secret first", false); return }
@@ -1343,6 +1355,7 @@ class MainActivity : Activity() {
             } catch (e: IOException) {
                 showStatus("Can't reach Google. Check your internet and try again.", false)
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 showStatus("That didn't work: ${e.message}", false)
             }
         }
@@ -1351,10 +1364,11 @@ class MainActivity : Activity() {
     private fun save() {
         val u = url.text.toString().trim()
         val s = secret.text.toString().trim()
-        CovelitApi.checkUrl(u)?.let { showStatus(it, false); return }
+        CovelitApi.checkUrl(u.ifBlank { store.teamUrl })?.let { showStatus(it, false); return }
         if (s.isEmpty()) { showStatus("Paste your phone secret first", false); return }
         store.url = u
         store.secret = s
+        store.employee?.let { store.keepPersonalFor(it.employeeId) }
         store.lastError = ""
         Sync.uploadPhoneItems(this)
         Sync.refreshAll(this)
@@ -1468,6 +1482,7 @@ class MainActivity : Activity() {
     private fun monthName(month: String?): String? = try {
         java.time.YearMonth.parse(month ?: "").month.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         null
     }
 
@@ -1550,6 +1565,7 @@ class MainActivity : Activity() {
             Triple(TAB_SETTINGS, "Settings", R.drawable.ic_settings),
         )
         private const val POKE_DEBOUNCE_MS = 900L
+        private const val POLL_MS = 15_000L
         private const val REQ_PICK = 41
         private const val REQ_INVOICE = 42
         private const val REQ_DP = 43

@@ -18,6 +18,8 @@ object Notifications {
     const val MID = "poke_mid"
     const val HIGH = "poke_high"
     private const val TAG = "poke"
+    private const val GROUP = "covelit-pokes"
+    private const val SUMMARY_ID = 0x0C0E1
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -73,8 +75,19 @@ object Notifications {
             .setAutoCancel(true)
             .setContentIntent(open)
             .addAction(0, "Clear", clear)
+            .setGroup(GROUP) // pokes from different people stay side by side
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(true)
             .build()
-        try { NotificationManagerCompat.from(context).notify(TAG, fromId.hashCode(), n) } catch (_: SecurityException) { }
+        try {
+            val nm = NotificationManagerCompat.from(context)
+            nm.notify(TAG, fromId.hashCode(), n)
+            // A quiet summary keeps the earlier pokes listed under the new one.
+            nm.notify(TAG, SUMMARY_ID, NotificationCompat.Builder(context, LOW)
+                .setSmallIcon(R.drawable.ic_stat_covelit).setColor(TeamStatus.levelColor(level))
+                .setContentTitle("Pokes for you").setGroup(GROUP).setGroupSummary(true).setSilent(true).setAutoCancel(true)
+                .setContentIntent(open).build())
+        } catch (_: SecurityException) { }
     }
 
     fun cancelPoke(context: Context, fromId: String) = NotificationManagerCompat.from(context).cancel(TAG, fromId.hashCode())

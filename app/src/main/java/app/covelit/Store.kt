@@ -19,7 +19,10 @@ class Store(context: Context) {
         set(v) = rawPrefs.edit().putString("secret", v.trim()).apply()
 
     /** Personal sync (your own Covelit Sync script + secret) is set up. To-Do, Clips and Links also work without it, on this phone only. */
-    val isConfigured get() = url.isNotBlank() && secret.isNotBlank()
+    val isConfigured get() = secret.isNotBlank() && personalUrl.isNotBlank()
+
+    /** Your own Web app URL, or (left empty) the Team Web app URL: the admin's owner secret works with it too. */
+    val personalUrl get() = url.ifBlank { teamUrl }
 
     // ---------- Phase 10C: team sign-in ----------
 
@@ -89,6 +92,34 @@ class Store(context: Context) {
         get() = rawPrefs.getBoolean("askedNotifications", false)
         set(v) = rawPrefs.edit().putBoolean("askedNotifications", v).apply()
 
+    // ---------- Personal sync settings kept per person (encrypted), so the same person gets them back ----------
+
+    private val vault: SharedPreferences = context.applicationContext.getSharedPreferences("covelit_vault", Context.MODE_PRIVATE)
+
+    private fun vaultKey(employeeId: String) = "p_" + java.security.MessageDigest.getInstance("SHA-256")
+        .digest(employeeId.toByteArray()).joinToString("") { "%02x".format(it) }.take(32)
+
+    /** Saves this phone's personal sync URL and secret for [employeeId] (nothing to save = forget it). */
+    fun keepPersonalFor(employeeId: String) {
+        if (employeeId.isBlank()) return
+        if (secret.isBlank()) { vault.edit().remove(vaultKey(employeeId)).apply(); return }
+        val json = JSONObject().put("url", url).put("secret", secret).toString()
+        vault.edit().putString(vaultKey(employeeId), Crypto.encrypt(json, Crypto.VAULT)).apply()
+    }
+
+    /** Puts back the personal sync settings this person used on this phone before. true = found. */
+    fun restorePersonalFor(employeeId: String): Boolean {
+        val stored = vault.getString(vaultKey(employeeId), "") ?: ""
+        val o = try { JSONObject(Crypto.decrypt(stored, Crypto.VAULT)) } catch (e: Exception) { return false }
+        val s = o.optString("secret")
+        if (s.isBlank()) return false
+        url = o.optString("url")
+        secret = s
+        return true
+    }
+
+    fun forgetPersonalFor(employeeId: String) = vault.edit().remove(vaultKey(employeeId)).apply()
+
     /** Signs out or reacts to DEACTIVATED: removes the session, cached team and campaign data, and sync credentials. */
     fun wipe() {
         val keepUrl = teamUrlOverride
@@ -110,6 +141,26 @@ class Store(context: Context) {
             Todo.sorted(list).forEach { arr.put(it.toJson()) }
             rawPrefs.edit().putString("todos", arr.toString()).apply()
         }
+
+    /** To-Do changes still on their way to Google (see TodoOps). */
+    var todoOps: List<TodoOp>
+        get() = TodoOp.listFrom(rawPrefs.getString("todoOps", "[]") ?: "[]")
+        set(v) = rawPrefs.edit().putString("todoOps", TodoOp.toArray(v).toString()).commit().let { }
+
+    /** The last list from Google, before waiting changes are applied. */
+    var todosServerJson: String
+        get() = rawPrefs.getString("todosServer", "") ?: ""
+        set(v) = rawPrefs.edit().putString("todosServer", v).apply()
+
+    /** When a batch of your To-Do changes was last saved by Google. A list fetched before that is older: ignored. */
+    var lastTodoWrite: Long
+        get() = rawPrefs.getLong("lastTodoWrite", 0)
+        set(v) = rawPrefs.edit().putLong("lastTodoWrite", v).apply()
+
+    /** When anything (To-Do, team, campaigns) last came back from Google without a problem. */
+    var lastSuccess: Long
+        get() = rawPrefs.getLong("lastSuccess", 0)
+        set(v) = rawPrefs.edit().putLong("lastSuccess", v).apply()
 
     /** When the list last came back from Google, in milliseconds. 0 = never. */
     var lastSynced: Long

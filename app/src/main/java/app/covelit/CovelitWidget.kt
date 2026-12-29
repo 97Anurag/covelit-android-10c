@@ -16,11 +16,13 @@ class CovelitWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { CovelitWidget.update(context, manager, it) }
+        manager.notifyAppWidgetViewDataChanged(ids, R.id.w_list) // rows from the same list as the header
         CovelitWidget.autoRefresh(context)
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
         CovelitWidget.update(context, manager, id)
+        manager.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.w_list)
     }
 
     override fun onEnabled(context: Context) = Sync.schedulePeriodic(context)
@@ -69,12 +71,22 @@ object CovelitWidget {
     }
 
     @Suppress("DEPRECATION")
+    /** The exact open tasks the header and bar were counted from; the list shows these same rows. */
+    @Volatile
+    var snapshot: List<Todo>? = null
+
     fun update(context: Context, manager: AppWidgetManager, widgetId: Int) {
         val store = Store(context)
-        val todos = store.todos
-        val counts = PriorityCounts.of(todos)
+        // One read of the list for the counts, the bar and the rows, so they always match.
+        val open = Todo.sorted(store.todos.filter { !it.completed })
+        snapshot = open
+        val counts = PriorityCounts.of(open)
+        val theme = CovelitTheme.of(store.theme)
         val density = context.resources.displayMetrics.density
         val rv = RemoteViews(context.packageName, R.layout.widget_covelit)
+        rv.setInt(android.R.id.background, "setBackgroundResource", theme.widgetBackground)
+        rv.setTextColor(R.id.w_count, theme.accent)
+        rv.setTextColor(R.id.w_event, theme.accent)
 
         // Header: this month's deliverables counter (falls back to tasks left)
         val summary = store.summary
@@ -104,10 +116,9 @@ object CovelitWidget {
             }
         )
         val me = store.teamStatus?.me
-        val pokes = store.teamStatus?.incoming?.size ?: 0
         rv.setViewVisibility(R.id.w_avail, if (me == null) android.view.View.GONE else android.view.View.VISIBLE)
         if (me != null) {
-            rv.setTextViewText(R.id.w_avail, (if (pokes > 0) "$pokes poke${if (pokes == 1) "" else "s"} · " else "") +
+            rv.setTextViewText(R.id.w_avail,
                 if (me.away) (if (me.coveredByName.isNotBlank()) "Away · ${me.coveredByName}" else "Away") else "Available")
             rv.setTextColor(R.id.w_avail, if (me.away) 0xFFFFB86B.toInt() else context.getColor(R.color.ok))
         }
@@ -125,10 +136,20 @@ object CovelitWidget {
         } else {
             rv.setTextViewText(R.id.w_label, counts.label())
             rv.setTextColor(R.id.w_label, context.getColor(R.color.text_muted))
-            rv.setTextViewText(
-                R.id.w_time,
-                maxOf(store.lastSynced, store.dashSynced).let { if (it > 0) "Synced " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) else "" }
-            )
+            rv.setTextViewText(R.id.w_time, syncedText(maxOf(store.lastSuccess, store.lastSynced, store.dashSynced)))
+        }
+
+        // Pokes for you, stacked with the strongest in front
+        val pokes = store.teamStatus?.incoming.orEmpty()
+        rv.setViewVisibility(R.id.w_pokes_row, if (pokes.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
+        if (pokes.isNotEmpty()) {
+            val top = PokeStack.sorted(pokes).first()
+            val size = (28 * density).toInt()
+            rv.setImageViewBitmap(R.id.w_pokes, PokeStack.bitmap(context, pokes, size) { updateAll(context) })
+            rv.setTextViewText(R.id.w_pokes_text,
+                "${top.otherName.ifBlank { "A teammate" }} poked you · ${TeamStatus.levelName(top.level)}" + if (pokes.size > 1) "  +${pokes.size - 1}" else "")
+            rv.setOnClickPendingIntent(R.id.w_pokes_row,
+                activity(context, 17, Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_TEAM)))
         }
 
         // Task list
@@ -179,6 +200,13 @@ object CovelitWidget {
         )
 
         manager.updateAppWidget(widgetId, rv)
+    }
+
+    /** The real last successful sync: the time today, else the day and time. */
+    private fun syncedText(millis: Long): String {
+        if (millis <= 0) return ""
+        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(millis))
+        return "Synced " + if (isToday(millis)) time else java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(Date(millis)) + " " + time
     }
 
     private fun isToday(millis: Long): Boolean {

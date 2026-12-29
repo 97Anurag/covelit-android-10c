@@ -32,6 +32,17 @@
             android:textColor="@color/text"
             android:textSize="30sp" />
 
+        <ImageView
+            android:id="@+id/l_horus"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginTop="6dp"
+            android:adjustViewBounds="true"
+            android:contentDescription="Horus Media"
+            android:scaleType="fitCenter"
+            android:src="@drawable/horus_logo"
+            android:tag="horus_logo" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -152,7 +163,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="Personal sync (optional): your own Covelit Sync script and phone secret, for To-Do, Clips, Shelf and Links on your Google Drive. Without it, To-Do, Clips and Links stay on this phone."
+                android:text="Personal sync (optional): the phone secret of your own Covelit Sync script, for To-Do, Clips, Shelf and Links on your Google Drive. Leave the URL empty to use the Team Web app URL above. Leave both empty to keep what you saved before on this phone."
                 android:textColor="@color/text_faint"
                 android:textSize="12sp" />
 
@@ -160,7 +171,7 @@
                 android:id="@+id/l_p_url"
                 style="@style/Covelit.Field"
                 android:layout_marginTop="8dp"
-                android:hint="Personal Web app URL (…/exec)"
+                android:hint="Personal Web app URL (empty = Team URL)"
                 android:importantForAutofill="no"
                 android:inputType="textUri"
                 android:textSize="13sp" />
@@ -180,12 +191,30 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
             android:layout_marginTop="20dp"
-            android:text="Covelit powered by Horus media"
-            android:textColor="@color/text_faint"
-            android:textSize="12sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="wrap_content"
+                android:layout_height="14dp"
+                android:layout_marginEnd="6dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="Horus Media"
+                android:scaleType="fitCenter"
+                android:src="@drawable/horus_logo"
+                android:tag="horus_logo" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="powered by Horus Media"
+                android:textColor="@color/text_faint"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

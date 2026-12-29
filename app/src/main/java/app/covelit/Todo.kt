@@ -26,6 +26,8 @@ data class Todo(
     val updatedAt: String,
     /** Position in the list, set when you drag tasks on the PC. Null = by priority, then oldest first. */
     val order: Double? = null,
+    /** Set by the phone when it adds a task, so a retried add is recognised (and the local copy replaced). */
+    val clientId: String = "",
 ) {
     /** Same key as Covelit PC and the script: your drag order, else priority then age. */
     val sortKey: Double
@@ -38,6 +40,7 @@ data class Todo(
         .put("id", id).put("text", text).put("priority", priority.label)
         .put("completed", completed).put("createdAt", createdAt).put("updatedAt", updatedAt)
         .also { o -> order?.takeIf { it.isFinite() }?.let { o.put("order", it) } }
+        .also { o -> if (clientId.isNotEmpty()) o.put("clientId", clientId) }
 
     companion object {
         fun fromJson(o: JSONObject) = Todo(
@@ -48,13 +51,15 @@ data class Todo(
             createdAt = o.optString("createdAt"),
             updatedAt = o.optString("updatedAt"),
             order = if (o.has("order") && !o.isNull("order")) o.optDouble("order").takeIf { it.isFinite() } else null,
+            clientId = if (o.isNull("clientId")) "" else o.optString("clientId"),
         )
 
+        /** Parsed and de-duplicated by id (the newest copy wins). */
         fun listFrom(array: JSONArray?): List<Todo> {
             if (array == null) return emptyList()
             return (0 until array.length()).mapNotNull { i ->
                 array.optJSONObject(i)?.let { fromJson(it) }?.takeIf { it.id.isNotEmpty() }
-            }
+            }.groupBy { it.id }.map { (_, copies) -> copies.maxBy { it.updatedAt } }
         }
 
         /** Same order as Covelit PC: open first in your drag order (else High to Low, oldest first), then done, newest first. */

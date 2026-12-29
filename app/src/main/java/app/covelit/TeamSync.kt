@@ -25,12 +25,29 @@ object TeamSync {
         }
     }
 
-    /** One getTeamStatus while the app is open (every ~40 s). Errors stay quiet; DEACTIVATED signs you out. */
+    /** One getTeamStatus (and your To-Do) while the app is open, every 15 s. Errors stay quiet; DEACTIVATED signs you out. */
     suspend fun poll(context: android.content.Context) {
         val store = Store(context)
         if (!store.signedIn) return
+        // Your own To-Do from Drive (changes made on the PC), unless your own changes are still on their way.
+        if (store.isConfigured && store.todoOps.isEmpty()) {
+            try {
+                val askedAt = System.currentTimeMillis()
+                CovelitApi.call(store.personalUrl, store.secret, "list").optJSONArray("todos")?.let {
+                    Sync.applyServerTodos(store, it, askedAt)
+                    store.lastSuccess = System.currentTimeMillis()
+                    CovelitWidget.updateAll(context)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
         try {
             apply(context, store, "getTeamStatus", CovelitApi.session(store.teamUrl, store.token, "getTeamStatus"), emptyMap())
+            store.lastSuccess = System.currentTimeMillis()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: SignedOutException) {
             Session.signOut(context, e.wipe, e.message ?: "")
         } catch (_: Exception) {

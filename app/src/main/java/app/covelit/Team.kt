@@ -77,7 +77,7 @@ data class Teammate(
     }
 }
 
-data class Poke(val pokeId: String, val otherId: String, val otherName: String, val otherDpUrl: String, val level: Int)
+data class Poke(val pokeId: String, val otherId: String, val otherName: String, val otherDpUrl: String, val level: Int, val updatedAt: String = "")
 
 /** getTeamStatus: the team, who poked you, and who you poked. */
 class TeamStatus(json: JSONObject) {
@@ -85,7 +85,8 @@ class TeamStatus(json: JSONObject) {
     val me: Teammate? = json.optJSONObject("me")?.let { Teammate.fromJson(it) } ?: team.firstOrNull { it.isMe }
     val others get() = team.filter { !it.isMe && it.employeeId != me?.employeeId }
     val incoming: List<Poke> = json.optJSONArray("incomingPokes").objects().map {
-        Poke(it.optString("pokeId"), it.optString("fromEmployeeId"), it.optString("fromName"), it.optString("fromDpUrl"), it.optInt("level"))
+        Poke(it.optString("pokeId"), it.optString("fromEmployeeId"), it.optString("fromName"),
+            if (it.isNull("fromDpUrl")) "" else it.optString("fromDpUrl"), it.optInt("level"), it.optString("updatedAt"))
     }.filter { it.level in 1..3 }
     val outgoing: List<Poke> = json.optJSONArray("outgoingPokes").objects().map {
         Poke(it.optString("pokeId"), it.optString("toEmployeeId"), "", "", it.optInt("level"))

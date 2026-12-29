@@ -37,9 +37,11 @@ class CovelitMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
-        if (data["type"] != "poke") return
         val store = Store(this)
         if (!store.signedIn) return
+        // A teammate changed Available / Away: refresh the team at once (no notification).
+        if (data["type"] == "status") { Sync.refreshTeam(this); return }
+        if (data["type"] != "poke") return
         val from = data["fromEmployeeId"].orEmpty()
         val level = data["level"]?.toIntOrNull() ?: 0
         if (from.isBlank()) return
