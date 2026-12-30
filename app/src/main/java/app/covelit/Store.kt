@@ -10,19 +10,11 @@ class Store(context: Context) {
     internal val rawPrefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("covelit", Context.MODE_PRIVATE)
 
-    var url: String
-        get() = rawPrefs.getString("url", "") ?: ""
-        set(v) = rawPrefs.edit().putString("url", v.trim()).apply()
-
-    var secret: String
-        get() = rawPrefs.getString("secret", "") ?: ""
-        set(v) = rawPrefs.edit().putString("secret", v.trim()).apply()
-
-    /** Personal sync (your own Covelit Sync script + secret) is set up. To-Do, Clips and Links also work without it, on this phone only. */
-    val isConfigured get() = secret.isNotBlank() && personalUrl.isNotBlank()
-
-    /** Your own Web app URL, or (left empty) the Team Web app URL: the admin's owner secret works with it too. */
-    val personalUrl get() = url.ifBlank { teamUrl }
+    /**
+     * Phase 12: personal sync (To-Do, Clips, Shelf, Links) needs nothing to set up. It works as soon as you're signed
+     * in, because you signed in with your Phone Code; your data lives in your own folder kept by the Covelit script.
+     */
+    val isConfigured get() = signedIn
 
     // ---------- Phase 10C: team sign-in ----------
 
@@ -83,42 +75,16 @@ class Store(context: Context) {
         get() = rawPrefs.getString("fcmSent", "") ?: ""
         set(v) = rawPrefs.edit().putString("fcmSent", v).apply()
 
-    /** copper, midnight, sunset, emerald or classic (the same themes as Covelit PC). */
+    /** One of the 8 themes (CovelitTheme.ALL), the same as Covelit PC. Older names move to the closest one. */
     var theme: String
-        get() = rawPrefs.getString("theme", "copper") ?: "copper"
+        get() = rawPrefs.getString("theme", CovelitTheme.DEFAULT) ?: CovelitTheme.DEFAULT
         set(v) = rawPrefs.edit().putString("theme", v).apply()
 
     var askedNotifications: Boolean
         get() = rawPrefs.getBoolean("askedNotifications", false)
         set(v) = rawPrefs.edit().putBoolean("askedNotifications", v).apply()
 
-    // ---------- Personal sync settings kept per person (encrypted), so the same person gets them back ----------
-
     private val vault: SharedPreferences = context.applicationContext.getSharedPreferences("covelit_vault", Context.MODE_PRIVATE)
-
-    private fun vaultKey(employeeId: String) = "p_" + java.security.MessageDigest.getInstance("SHA-256")
-        .digest(employeeId.toByteArray()).joinToString("") { "%02x".format(it) }.take(32)
-
-    /** Saves this phone's personal sync URL and secret for [employeeId] (nothing to save = forget it). */
-    fun keepPersonalFor(employeeId: String) {
-        if (employeeId.isBlank()) return
-        if (secret.isBlank()) { vault.edit().remove(vaultKey(employeeId)).apply(); return }
-        val json = JSONObject().put("url", url).put("secret", secret).toString()
-        vault.edit().putString(vaultKey(employeeId), Crypto.encrypt(json, Crypto.VAULT)).apply()
-    }
-
-    /** Puts back the personal sync settings this person used on this phone before. true = found. */
-    fun restorePersonalFor(employeeId: String): Boolean {
-        val stored = vault.getString(vaultKey(employeeId), "") ?: ""
-        val o = try { JSONObject(Crypto.decrypt(stored, Crypto.VAULT)) } catch (e: Exception) { return false }
-        val s = o.optString("secret")
-        if (s.isBlank()) return false
-        url = o.optString("url")
-        secret = s
-        return true
-    }
-
-    fun forgetPersonalFor(employeeId: String) = vault.edit().remove(vaultKey(employeeId)).apply()
 
     /** Signs out or reacts to DEACTIVATED: removes the session, cached team and campaign data, and sync credentials. */
     fun wipe() {
@@ -127,6 +93,8 @@ class Store(context: Context) {
         val keepEmail = lastEmail
         rawPrefs.edit().clear().commit()
         rawPrefs.edit().putString("teamUrlOverride", keepUrl).putString("theme", keepTheme).putString("lastEmail", keepEmail).commit()
+        // Personal sync secrets saved per person before Phase 12: never kept for the next person
+        vault.edit().clear().commit()
         Crypto.forget()
     }
 

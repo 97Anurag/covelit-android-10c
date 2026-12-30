@@ -31,6 +31,9 @@ class WidgetListService : RemoteViewsService() {
             val rv = RemoteViews(context.packageName, R.layout.widget_item)
             val t = items.getOrNull(position) ?: return rv
             rv.setTextViewText(R.id.i_text, t.text)
+            val theme = CovelitTheme.of(Store(context).theme)
+            rv.setTextColor(R.id.i_text, theme.textColor)
+            rv.setInt(R.id.i_check, "setColorFilter", theme.iconColor)
             rv.setImageViewResource(
                 R.id.i_prio,
                 when (t.priority) {

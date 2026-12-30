@@ -87,6 +87,14 @@ object CovelitWidget {
         rv.setInt(android.R.id.background, "setBackgroundResource", theme.widgetBackground)
         rv.setTextColor(R.id.w_count, theme.accent)
         rv.setTextColor(R.id.w_event, theme.accent)
+        // Text and icons follow the theme: light on the dark themes, dark ink on Light Pink Butterfly
+        rv.setTextColor(R.id.w_title, theme.textColor)
+        rv.setTextColor(R.id.w_time, theme.faintColor)
+        rv.setTextColor(R.id.w_pokes_text, theme.textColor)
+        rv.setTextColor(R.id.w_empty, theme.mutedColor)
+        rv.setTextColor(R.id.w_add_text, theme.textColor)
+        for (icon in intArrayOf(R.id.w_refresh, R.id.w_add_icon, R.id.w_paste, R.id.w_sheet, R.id.w_shelf, R.id.w_mic))
+            rv.setInt(icon, "setColorFilter", theme.iconColor)
 
         // Header: this month's deliverables counter (falls back to tasks left)
         val summary = store.summary
@@ -120,7 +128,11 @@ object CovelitWidget {
         if (me != null) {
             rv.setTextViewText(R.id.w_avail,
                 if (me.away) (if (me.coveredByName.isNotBlank()) "Away · ${me.coveredByName}" else "Away") else "Available")
-            rv.setTextColor(R.id.w_avail, if (me.away) 0xFFFFB86B.toInt() else context.getColor(R.color.ok))
+            rv.setTextColor(R.id.w_avail, when {
+                theme.isLight -> if (me.away) 0xFFA8530A.toInt() else 0xFF1B7A3A.toInt()
+                me.away -> 0xFFFFB86B.toInt()
+                else -> context.getColor(R.color.ok)
+            })
         }
 
         // Priority bar, drawn to the widget's current width
@@ -131,11 +143,11 @@ object CovelitWidget {
 
         if (store.lastError.isNotEmpty() && !store.syncing) {
             rv.setTextViewText(R.id.w_label, store.lastError)
-            rv.setTextColor(R.id.w_label, context.getColor(R.color.warn))
+            rv.setTextColor(R.id.w_label, if (theme.isLight) 0xFFB3261E.toInt() else context.getColor(R.color.warn))
             rv.setTextViewText(R.id.w_time, "")
         } else {
             rv.setTextViewText(R.id.w_label, counts.label())
-            rv.setTextColor(R.id.w_label, context.getColor(R.color.text_muted))
+            rv.setTextColor(R.id.w_label, theme.mutedColor)
             rv.setTextViewText(R.id.w_time, syncedText(maxOf(store.lastSuccess, store.lastSynced, store.dashSynced)))
         }
 

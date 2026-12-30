@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light Pink Butterfly: a stronger border so the light widget stands out on any wallpaper -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="315" android:startColor="#FFF3F7" android:centerColor="#FBDCE7" android:endColor="#F4C2D6" />
+    <corners android:radius="26dp" />
+    <stroke android:width="1.5dp" android:color="#CCC2185B" />
+</shape>

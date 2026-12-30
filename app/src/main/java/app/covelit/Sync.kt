@@ -50,12 +50,15 @@ object Sync {
         if (store.signedIn) { enqueue(context, "campaigns_list"); refreshTeam(context) }
     }
 
-    /** Everything the app shows. */
+    /** Everything the app shows. Clips, links or tasks kept on this phone while Google couldn't be reached go up first. */
     fun refreshAll(context: Context) {
         val store = Store(context)
+        if (store.isConfigured) uploadPhoneItems(context)
         if (store.isConfigured) {
             enqueue(context, "list", queue = TODO_QUEUE)
             enqueue(context, "links_list")
+            enqueue(context, "clips_list")
+            enqueue(context, "shelf_list")
             enqueue(context, "dashboard")
         }
         if (store.signedIn) {
@@ -190,7 +193,7 @@ object Sync {
         store.lastSynced = System.currentTimeMillis()
     }
 
-    /** Personal sync was just set up: send what you kept on this phone to your own Drive, once. */
+    /** Sends what was kept on this phone only (before sign-in, or while Google couldn't be reached) to your folder, once. */
     fun uploadPhoneItems(context: Context) {
         val store = Store(context)
         if (!store.isConfigured) return
@@ -362,11 +365,11 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             sentOps = if (action == "todo_sync") synchronized(Sync.TODO_LOCK) { store.todoOps } else emptyList()
             if (action == "todo_sync" && sentOps.isEmpty()) return Result.success()
             val json = when {
-                action == "todo_sync" -> CovelitApi.call(store.personalUrl, store.secret, "todo_batch",
+                action == "todo_sync" -> CovelitApi.personal(store, "todo_batch",
                     mapOf("ops" to org.json.JSONArray().also { a -> sentOps.forEach { a.put(it.toWire()) } }.toString()))
                 action == "shelf_upload" || action == "invoice_upload" -> upload(store, staged, params, action)
                 team -> CovelitApi.session(store.teamUrl, store.token, action, params)
-                else -> CovelitApi.call(store.personalUrl, store.secret, action, params)
+                else -> CovelitApi.personal(store, action, params)
             }
             if (sentOps.isNotEmpty()) synchronized(Sync.TODO_LOCK) {
                 val sent = sentOps.map { it.opId }.toSet()
@@ -375,8 +378,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             json.optJSONArray("todos")?.let { Sync.applyServerTodos(store, it, askedAt, wrote = sentOps.isNotEmpty()) }
             store.lastSuccess = System.currentTimeMillis()
             json.optJSONArray("clips")?.let { arr ->
-                // Keep items still waiting in the queue, but not the one that was just saved.
-                val pending = store.clips.filter { it.pending && !(action == "clip_add" && it.text == params["text"]) }
+                // Keep items still waiting in the queue (and ones kept here until Google can be reached), not the one just saved.
+                val pending = store.clips.filter { (it.pending || it.id.startsWith(Sync.PHONE)) && !(action == "clip_add" && it.text == params["text"]) }
                 store.clips = pending + Clip.listFrom(arr)
             }
             json.optJSONArray("shelf")?.let { store.shelf = ShelfFile.listFrom(it) }
@@ -384,7 +387,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             TeamSync.apply(ctx, store, action, json, params)
             if (background && action == "list") {
                 // The widget's counter, availability and next meeting refresh with the tasks.
-                try { applyPhase9(store, "dashboard", CovelitApi.call(store.personalUrl, store.secret, "dashboard"), params) } catch (_: Exception) { }
+                try { applyPhase9(store, "dashboard", CovelitApi.personal(store, "dashboard"), params) } catch (_: Exception) { }
                 if (store.signedIn) Sync.refreshWidget(ctx)
             }
             if (todo) store.lastError = ""
@@ -394,14 +397,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e // WorkManager stopped this job (for example at sign-out): nothing to show
         } catch (e: SignedOutException) {
-            // DEACTIVATED (wipe) or an ended session, from any team action.
-            if (team || e.wipe) Session.signOut(ctx, e.wipe, e.message ?: "")
+            // DEACTIVATED (wipe), an ended session, or a sign-in from before the Phone Code (personal actions use the token too).
+            Session.signOut(ctx, e.wipe, e.message ?: "")
             finishUpload(store, staged, params)
             return Result.success()
         } catch (e: CovelitException) {
             val message = e.message ?: "Something went wrong"
             if (action == "getTeamStatus") store.teamError = message
-            if (e.code == "OWNER_ONLY") store.lastError = "Personal sync needs your own Covelit Sync script. See Settings"
             if (todo) store.lastError = message
             if (sentOps.isNotEmpty()) synchronized(Sync.TODO_LOCK) {
                 // Google refused these changes (a fix is needed): drop them, then show what Google really has.
@@ -422,8 +424,15 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 store.lastError = "Waiting for the internet. Your changes will sync"
                 return Result.success()
             }
-            if (runAttemptCount < 4) return Result.retry()
+            val keepable = action == "clip_add" || action == "link_add"
+            if (runAttemptCount < (if (keepable) 8 else 4)) return Result.retry()
             if (todo) store.lastError = "Can't reach Google. Tap refresh to try again"
+            if (keepable) {
+                // Never lose a clip or link: it stays on this phone and goes up the next time the app syncs.
+                keepForLater(store, action, params)
+                finishUpload(store, staged, params)
+                return Result.success()
+            }
             if (!background && !action.endsWith("list") && action !in READS) Sync.toast(ctx, "Couldn't reach Google. Your change wasn't saved")
             dropPending(store, action, params)
             finishUpload(store, staged, params)
@@ -448,7 +457,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (staged.length() > ShelfFile.PHONE_LIMIT) throw CovelitException(ShelfFile.TOO_BIG)
         params["data"] = android.util.Base64.encodeToString(staged.readBytes(), android.util.Base64.NO_WRAP)
         return if (action in CovelitApi.SESSION_ACTIONS) CovelitApi.session(store.teamUrl, store.token, action, params, json = true, timeoutMs = 180_000)
-        else CovelitApi.call(store.personalUrl, store.secret, action, params, json = true, timeoutMs = 180_000)
+        else CovelitApi.personal(store, action, params, json = true, timeoutMs = 180_000)
     }
 
     /** Saves what Phase 9 actions send back: campaigns, links, team availability, the widget dashboard. */
@@ -462,8 +471,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             dash = true
         }
         json.optJSONArray("links")?.let { arr ->
-            // Keep links still on their way, but not the one just saved.
-            val pending = store.links.filter { it.pending && !(action == "link_add" && it.url == params["url"]) }
+            // Keep links still on their way (and ones kept here until Google can be reached), not the one just saved.
+            val pending = store.links.filter { (it.pending || it.id.startsWith(Sync.PHONE)) && !(action == "link_add" && it.url == params["url"]) }
             store.links = pending + LinkItem.listFrom(arr)
             store.linksError = ""
         }
@@ -482,6 +491,12 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         }
     }
 
+    /** Offline for a long time: the clip or link stays here (as a phone item) and is sent again by the next full sync. */
+    private fun keepForLater(store: Store, action: String, params: Map<String, String>) {
+        if (action == "clip_add") store.clips = store.clips.map { if (it.pending && it.text == params["text"]) it.copy(id = Sync.PHONE + UUID.randomUUID()) else it }
+        if (action == "link_add") store.links = store.links.map { if (it.pending && it.url == params["url"]) it.copy(id = Sync.PHONE + UUID.randomUUID()) else it }
+    }
+
     /** A clip that couldn't be saved shouldn't stay on screen as "saving…". */
     private fun dropPending(store: Store, action: String, params: Map<String, String>) {
         if (action == "clip_add") store.clips = store.clips.filter { !(it.pending && it.text == params["text"]) }
@@ -498,15 +513,15 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     private suspend fun reloadQuietly(store: Store, action: String) {
         try {
             when {
-                action.startsWith("clip") -> CovelitApi.call(store.personalUrl, store.secret, "clips_list")
+                action.startsWith("clip") -> CovelitApi.personal(store, "clips_list")
                     .optJSONArray("clips")?.let { store.clips = Clip.listFrom(it) }
-                action.startsWith("shelf") -> CovelitApi.call(store.personalUrl, store.secret, "shelf_list")
+                action.startsWith("shelf") -> CovelitApi.personal(store, "shelf_list")
                     .optJSONArray("shelf")?.let { store.shelf = ShelfFile.listFrom(it) }
                 action.startsWith("campaign") || action == "invoice_upload" ->
                     applyPhase9(store, "campaigns_list", CovelitApi.session(store.teamUrl, store.token, "campaigns_list"), emptyMap())
-                action.startsWith("link") -> applyPhase9(store, "links_list", CovelitApi.call(store.personalUrl, store.secret, "links_list"), emptyMap())
+                action.startsWith("link") -> applyPhase9(store, "links_list", CovelitApi.personal(store, "links_list"), emptyMap())
                 action in CovelitApi.SESSION_ACTIONS -> Sync.refreshTeam(applicationContext)
-                else -> CovelitApi.call(store.personalUrl, store.secret, "list")
+                else -> CovelitApi.personal(store, "list")
                     .optJSONArray("todos")?.let { Sync.applyServerTodos(store, it) }
             }
         } catch (_: Exception) {

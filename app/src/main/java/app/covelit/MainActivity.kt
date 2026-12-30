@@ -68,9 +68,6 @@ class MainActivity : Activity() {
     private lateinit var synced: TextView
     private lateinit var list: LinearLayout
     private lateinit var empty: TextView
-    // Personal sync (Settings › Advanced)
-    private lateinit var url: EditText
-    private lateinit var secret: EditText
     private lateinit var status: TextView
     // Screens
     private lateinit var cards: Map<String, View>
@@ -138,15 +135,11 @@ class MainActivity : Activity() {
         synced = findViewById(R.id.m_synced)
         list = findViewById(R.id.m_list)
         empty = findViewById(R.id.m_empty)
-        url = findViewById(R.id.m_url)
-        secret = findViewById(R.id.m_secret)
         status = findViewById(R.id.m_status)
         scroll = findViewById(R.id.m_scroll)
         drawer = findViewById(R.id.m_drawer)
         scrim = findViewById(R.id.m_scrim)
 
-        url.setText(store.url)
-        secret.setText(store.secret)
         findViewById<EditText>(R.id.m_team_url).setText(store.teamUrlOverride)
 
         cards = mapOf(
@@ -213,23 +206,20 @@ class MainActivity : Activity() {
         }
 
         // Settings
-        var secretShown = false
-        findViewById<TextView>(R.id.m_show).setOnClickListener { v ->
-            secretShown = !secretShown
-            secret.inputType = InputType.TYPE_CLASS_TEXT or
-                if (secretShown) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD
-            secret.setSelection(secret.text.length)
-            (v as TextView).text = if (secretShown) "Hide" else "Show"
-        }
-        findViewById<View>(R.id.m_test).setOnClickListener { test() }
-        findViewById<View>(R.id.m_save).setOnClickListener { save() }
         findViewById<View>(R.id.m_pin).setOnClickListener { pinWidget() }
         findViewById<View>(R.id.m_set_sync).setOnClickListener { refreshEverything() }
         findViewById<View>(R.id.m_signout).setOnClickListener { confirmSignOut() }
         findViewById<View>(R.id.m_set_push_btn).setOnClickListener { askNotifications(force = true) }
         findViewById<View>(R.id.m_team_url_save).setOnClickListener { saveTeamUrl() }
         val adv = findViewById<View>(R.id.m_adv)
-        findViewById<TextView>(R.id.m_adv_toggle).setOnClickListener { v ->
+        // Version, so testers can check they're on the newest build. Admins: long-press it for the hidden team link override.
+        val advToggle = findViewById<TextView>(R.id.m_adv_toggle)
+        findViewById<TextView>(R.id.m_set_version).apply {
+            text = "Covelit ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
+            setOnLongClickListener { advToggle.visibility = View.VISIBLE; true }
+        }
+        if (store.teamUrl.isBlank() || store.teamUrlOverride.isNotBlank()) advToggle.visibility = View.VISIBLE
+        advToggle.setOnClickListener { v ->
             val open = adv.visibility != View.VISIBLE
             adv.visibility = if (open) View.VISIBLE else View.GONE
             (v as TextView).text = if (open) "Advanced (admin) ▾" else "Advanced (admin) ▸"
@@ -238,6 +228,8 @@ class MainActivity : Activity() {
         buildNav()
         Branding.hideMissing(findViewById(R.id.m_frame))
         applyTheme()
+        // Rows added later (tasks, team, clips…) get the theme's ink too; tint only changes what isn't right yet.
+        findViewById<View>(R.id.m_frame).let { frame -> frame.viewTreeObserver.addOnGlobalLayoutListener { theme.tint(frame) } }
         selectTab(intent?.getStringExtra(EXTRA_TAB) ?: store.tab, refresh = false)
         Session.registerPush(this)
     }
@@ -531,7 +523,6 @@ class MainActivity : Activity() {
             else -> { label.text = counts.label(); label.setTextColor(getColor(R.color.text_muted)) }
         }
         synced.text = when {
-            !store.isConfigured -> "On this phone"
             store.lastSynced > 0 -> "Synced " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(store.lastSynced))
             else -> ""
         }
@@ -872,8 +863,7 @@ class MainActivity : Activity() {
     private fun renderSettings() {
         val me = store.employee
         findViewById<TextView>(R.id.m_set_account).text = "Signed in as ${me?.name ?: ""} · ${me?.email ?: ""}\n" +
-            (if (store.isConfigured) "Personal sync is on: To-Do, Clips, Shelf and Links use your own Google Drive."
-            else "To-Do, Clips and Links are kept on this phone. Add personal sync under Advanced to share them with your PC.")
+            "To-Do, Clips, Shelf and Links sync with Covelit on your PC by themselves."
         val pushReady = Push.available(this)
         val allowed = Notifications.allowed(this)
         findViewById<TextView>(R.id.m_set_push).text = when {
@@ -1236,7 +1226,7 @@ class MainActivity : Activity() {
             v.findViewById<View>(R.id.s_delete).setOnClickListener {
                 AlertDialog.Builder(this)
                     .setTitle("Delete from your Shelf?")
-                    .setMessage("${f.name} moves to the bin in your Google Drive, on your PC and phone.")
+                    .setMessage("${f.name} is removed from your Shelf, on your PC and phone.")
                     .setPositiveButton("Delete") { _, _ -> Sync.shelfDelete(this, f.id) }
                     .setNegativeButton("Cancel", null)
                     .show()
@@ -1293,7 +1283,7 @@ class MainActivity : Activity() {
         toast("Opening ${f.name}…")
         scope.launch {
             try {
-                val json = CovelitApi.call(store.personalUrl, store.secret, "shelf_download", mapOf("id" to f.id), timeoutMs = 120_000)
+                val json = CovelitApi.personal(store, "shelf_download", mapOf("id" to f.id), timeoutMs = 120_000)
                 val data = json.optString("data")
                 val error = if (data.isEmpty() || json.isNull("data")) {
                     ShelfFiles.openLink(this@MainActivity, json.optString("url").ifBlank { f.webLink })
@@ -1338,45 +1328,6 @@ class MainActivity : Activity() {
         }
     }
 
-
-    private fun test() {
-        val u = url.text.toString().trim().ifBlank { store.teamUrl } // empty: the Team Web app URL
-        val s = secret.text.toString().trim()
-        CovelitApi.checkUrl(u)?.let { showStatus(it, false); return }
-        if (s.isEmpty()) { showStatus("Paste your phone secret first", false); return }
-        showStatus("Testing…", null)
-        scope.launch {
-            try {
-                val json = CovelitApi.call(u, s, "list")
-                val n = json.optJSONArray("todos")?.length() ?: 0
-                showStatus("Connected. Found $n ${if (n == 1) "task" else "tasks"}. Tap Save to keep it.", true)
-            } catch (e: CovelitException) {
-                showStatus(e.message ?: "That didn't work", false)
-            } catch (e: IOException) {
-                showStatus("Can't reach Google. Check your internet and try again.", false)
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                showStatus("That didn't work: ${e.message}", false)
-            }
-        }
-    }
-
-    private fun save() {
-        val u = url.text.toString().trim()
-        val s = secret.text.toString().trim()
-        CovelitApi.checkUrl(u.ifBlank { store.teamUrl })?.let { showStatus(it, false); return }
-        if (s.isEmpty()) { showStatus("Paste your phone secret first", false); return }
-        store.url = u
-        store.secret = s
-        store.employee?.let { store.keepPersonalFor(it.employeeId) }
-        store.lastError = ""
-        Sync.uploadPhoneItems(this)
-        Sync.refreshAll(this)
-        Sync.schedulePeriodic(this)
-        showStatus("Saved. Your To-Do, Clips, Shelf and Links sync with your own Drive now.", true)
-        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(secret.windowToken, 0)
-        render()
-    }
 
     private fun showStatus(text: String, ok: Boolean?) {
         status.visibility = View.VISIBLE
@@ -1571,7 +1522,7 @@ class MainActivity : Activity() {
         private const val REQ_DP = 43
         private const val REQ_CAL = 44
         private const val REQ_NOTIF = 45
-        private const val SHELF_NEEDS_SYNC = "Shelf keeps files in your own Google Drive. Add personal sync in Settings › Advanced to use it."
+        private const val SHELF_NEEDS_SYNC = "Sign in to Covelit to use the Shelf."
         private val INVOICE_TYPES = arrayOf("application/pdf", "image/jpeg", "image/png", "image/webp")
     }
 }

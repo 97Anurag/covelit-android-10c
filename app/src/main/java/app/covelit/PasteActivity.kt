@@ -70,7 +70,7 @@ class PasteActivity : Activity() {
     /** Copies the shared file here (while Android still lets us read it), then uploads it to the Shelf. */
     private fun saveFile(uri: Uri) {
         if (!Store(this).isConfigured) {
-            Toast.makeText(this, "Shelf keeps files in your own Google Drive. Add personal sync in Covelit Settings › Advanced first.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Sign in to Covelit first to use the Shelf.", Toast.LENGTH_LONG).show()
             finish()
             return
         }

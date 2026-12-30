@@ -186,12 +186,14 @@
             android:paddingStart="8dp">
 
             <ImageView
+                android:id="@+id/w_add_icon"
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_add" />
 
             <TextView
+                android:id="@+id/w_add_text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"

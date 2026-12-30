@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Yellow Thunder -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="315" android:startColor="#2B2A1A" android:centerColor="#1A1A24" android:endColor="#0A0A0F" />
+    <corners android:radius="26dp" />
+    <stroke android:width="1dp" android:color="#99FFE600" />
+</shape>

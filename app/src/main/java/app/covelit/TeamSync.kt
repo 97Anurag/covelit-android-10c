@@ -33,7 +33,7 @@ object TeamSync {
         if (store.isConfigured && store.todoOps.isEmpty()) {
             try {
                 val askedAt = System.currentTimeMillis()
-                CovelitApi.call(store.personalUrl, store.secret, "list").optJSONArray("todos")?.let {
+                CovelitApi.personal(store, "list").optJSONArray("todos")?.let {
                     Sync.applyServerTodos(store, it, askedAt)
                     store.lastSuccess = System.currentTimeMillis()
                     CovelitWidget.updateAll(context)

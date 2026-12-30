@@ -31,29 +31,29 @@ object CovelitApi {
         return null
     }
 
-    /** Team actions that go with the session token. Everything else is personal and needs the owner secret. */
+    /** Team actions. Everything else is personal (your own folder), with the same token since Phase 12. */
     val SESSION_ACTIONS = setOf(
         "authMe", "getTeamStatus", "setAvailability", "setPoke", "clearPoke", "registerFcmToken", "uploadProfilePhoto",
         "campaigns_list", "campaign_upsert", "campaign_delete", "invoice_upload",
     )
 
-    /** Personal sync with the owner secret. [json] sends the fields as JSON (used for file uploads, which are large). */
-    suspend fun call(
-        url: String,
-        secret: String,
+    /**
+     * Phase 12: your own To-Do, Clips, Shelf and Links, in your own folder kept by the Covelit script, with the same
+     * session token (signed in with your Phone Code). [json] sends the fields as JSON (used for file uploads).
+     */
+    suspend fun personal(
+        store: Store,
         action: String,
         params: Map<String, String> = emptyMap(),
         json: Boolean = false,
         timeoutMs: Int = TIMEOUT_MS,
-    ): JSONObject {
-        if (secret.isBlank()) throw CovelitException("Paste your phone secret first")
-        return post(url, linkedMapOf("secret" to secret, "action" to action), params, json, timeoutMs)
-    }
+    ): JSONObject = session(store.teamUrl, store.token, action, params, json, timeoutMs)
 
-    /** Email + 6-digit PIN. Answers token, expiresAt, employee and config. */
-    suspend fun login(url: String, email: String, pin: String): JSONObject {
-        if (url.isBlank()) throw CovelitException("Ask your admin for the Covelit Web app URL, then add it under Advanced")
-        return post(url, linkedMapOf("action" to "authLogin"), mapOf("email" to email.trim(), "pin" to pin.trim()), false, TIMEOUT_MS)
+    /** Email + 6-digit PIN + the Phone Code from Covelit on the PC. Answers token, expiresAt, employee and config. */
+    suspend fun login(url: String, email: String, pin: String, phoneCode: String): JSONObject {
+        if (url.isBlank()) throw CovelitException("Covelit isn't set up in this app yet. Ask your admin")
+        return post(url, linkedMapOf("action" to "authLogin"),
+            mapOf("email" to email.trim(), "pin" to pin.trim(), "client" to "phone", "phoneCode" to phoneCode.trim()), false, TIMEOUT_MS)
     }
 
     /** A team action with your session token. */
@@ -146,6 +146,10 @@ object CovelitApi {
                     code == "DEACTIVATED" || json.optBoolean("wipeLocal") ->
                         throw SignedOutException(message.takeIf { it != code } ?: "Your Covelit access was turned off by your admin", code, wipe = true)
                     code == "AUTH_REQUIRED" -> throw SignedOutException(message.takeIf { it != code } ?: "Your sign-in ended. Sign in again", code, wipe = false)
+                    // A sign-in from before Phase 12 (no Phone Code): sign in again to turn on To-Do, Clips and Shelf sync
+                    code == "PHONE_CODE_NEEDED" -> throw SignedOutException(message.takeIf { it != code } ?: "Sign in again with your Phone Code from Covelit on your PC", code, wipe = false)
+                    code == "PHONE_CODE_MISSING" -> throw CovelitException(message.takeIf { it != code } ?: "Type the Phone Code from Covelit on your PC (Settings, Your phone)", code)
+                    code == "PHONE_CODE_WRONG" -> throw CovelitException(message.takeIf { it != code } ?: "That Phone Code doesn't match. Copy it again from Covelit on your PC", code)
                     code == "WRONG_LOGIN" -> throw CovelitException(message.takeIf { it != code } ?: "That email or PIN didn't match", code)
                     code == "TOO_MANY_ATTEMPTS" -> throw CovelitException(message.takeIf { it != code } ?: "Too many tries. Wait 15 minutes, then try again", code)
                     code == "BUSY" -> throw IOException(message) // the Sheet was busy: retry

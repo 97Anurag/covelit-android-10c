@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Remembers whether a view has the card background, so themes don't look it up again -->
+    <item name="tag_card" type="id" />
+</resources>

@@ -7,25 +7,12 @@ import java.io.File
 
 /** Sign-in state: saving a login, push registration, and signing out (with the DEACTIVATED wipe). */
 object Session {
-    /** [personalUrl]/[personalSecret]: typed on the sign-in screen (empty = keep or restore this person's saved ones). */
-    fun applyLogin(context: Context, json: JSONObject, email: String, personalUrl: String = "", personalSecret: String = "") {
+    /** Saves a sign-in (email + PIN + Phone Code). Personal sync is on from here: nothing else to set up. */
+    fun applyLogin(context: Context, json: JSONObject, email: String) {
         val store = Store(context)
         val newId = json.optJSONObject("employee")?.optString("employeeId").orEmpty()
-        // Someone else signed in on this phone: nothing of the last person's stays (their sync settings are kept for them).
-        store.employee?.takeIf { it.employeeId != newId }?.let { prev ->
-            store.keepPersonalFor(prev.employeeId)
-            Sync.cancelAll(context)
-            store.wipe()
-            Avatars.clearAll(context)
-            Notifications.cancelAll(context)
-        }
-        if (personalSecret.isNotBlank()) {
-            store.url = personalUrl
-            store.secret = personalSecret
-        } else if (!store.isConfigured && newId.isNotBlank()) {
-            store.restorePersonalFor(newId)
-        }
-        if (newId.isNotBlank()) store.keepPersonalFor(newId)
+        // Someone else signed in on this phone: nothing of the last person's stays, not even changes still waiting to sync.
+        store.employee?.takeIf { it.employeeId != newId }?.let { clearPerson(context, store) }
         store.token = json.optString("token")
         json.optJSONObject("employee")?.let { store.employeeJson = it.toString() }
         json.optJSONObject("config")?.let { store.configJson = it.toString() }
@@ -35,6 +22,19 @@ object Session {
         Sync.schedulePeriodic(context)
         registerPush(context)
         CovelitWidget.updateAll(context)
+    }
+
+    /**
+     * Everything of the person who was signed in: To-Do, Clips, Shelf, Links, waiting changes and sync jobs, cached
+     * team data, pictures, downloaded and queued files, and notifications. Used on sign-out and when someone else signs in.
+     */
+    private fun clearPerson(context: Context, store: Store) {
+        Sync.cancelAll(context)
+        store.wipe()
+        Avatars.clearAll(context)
+        File(context.filesDir, "shelf-upload").deleteRecursively()
+        File(context.cacheDir, "shelf").deleteRecursively()
+        Notifications.cancelAll(context)
     }
 
     /** Sends this phone's push token after sign-in or when Firebase gives a new one. Quietly does nothing without Firebase. */
@@ -53,17 +53,12 @@ object Session {
      * [wipe] = DEACTIVATED or you signed out: remove the session, cached campaign and team data, personal sync
      * credentials, cached pictures and anything still queued. Otherwise (session ended) only the token goes.
      */
-    fun signOut(context: Context, wipe: Boolean, message: String, deactivated: Boolean = wipe) {
+    fun signOut(context: Context, wipe: Boolean, message: String, @Suppress("UNUSED_PARAMETER") deactivated: Boolean = wipe) {
         val app = context.applicationContext
         val store = Store(app)
-        store.employee?.let { me -> if (deactivated) store.forgetPersonalFor(me.employeeId) else store.keepPersonalFor(me.employeeId) }
         if (wipe) {
-            Sync.cancelAll(app)
-            store.wipe()
-            Avatars.clearAll(app)
-            File(app.filesDir, "shelf-upload").deleteRecursively()
+            clearPerson(app, store)
             Push.deleteToken(app)
-            Notifications.cancelAll(app)
         } else {
             store.token = ""
         }
