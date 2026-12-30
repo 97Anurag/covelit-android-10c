@@ -7,3 +7,7 @@ local.properties
 
 # Firebase config: kept local, never committed. CI writes it from the GOOGLE_SERVICES_JSON secret.
 app/google-services.json
+
+# The team signing key: kept in the COVELIT_KEYSTORE_BASE64 secret, never committed.
+*.jks
+*.keystore

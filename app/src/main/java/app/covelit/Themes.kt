@@ -15,8 +15,8 @@ import android.widget.TextView
 
 /**
  * The 8 Covelit themes, the same on the phone, the widget and the PC (Settings › Theme). [motif] is a faint picture
- * over the gradient (mountains, flowers, a tech grid, a sunrise, grass, butterflies, lightning), kept light so text,
- * badges and the High/Med/Low colours stay readable. Light Pink Butterfly is the light one: everything turns to dark ink.
+ * over the gradient (mountains, a tech grid, grass, a bulb, a sunrise, butterflies, flowers), kept light so text,
+ * badges and the High/Med/Low colours stay readable. Butterfly is the light one: everything turns to dark ink.
  */
 data class CovelitTheme(
     val key: String, val name: String, val top: Int, val mid: Int, val bottom: Int, val accent: Int,
@@ -24,10 +24,10 @@ data class CovelitTheme(
 ) {
     val accentSoft get() = (accent and 0x00FFFFFF) or 0x33000000
 
-    /** Text on an accent-coloured button: dark on light accents (Yellow Flower, Minimal B&W, Yellow Thunder), else white. */
+    /** Text on an accent-coloured button: dark on light accents (Flower, Minimal, Idea), else white. */
     val onAccent: Int get() = if (lum(accent) > 0.55) 0xFF141414.toInt() else 0xFFFFFFFF.toInt()
 
-    /** A light background (Light Pink Butterfly): text, icons, cards and the Horus logo turn dark. */
+    /** A light background (Butterfly): text, icons, cards and the Horus logo turn dark. */
     val isLight: Boolean get() = (lum(top) + lum(mid) + lum(bottom)) / 3 > 0.55
 
     /** The Horus logo's colour: white on dark themes, near-black on light ones. */
@@ -45,29 +45,29 @@ data class CovelitTheme(
         const val INK_FAINT = 0xFF7D6571.toInt()
         const val INK_ICON = 0xFF2A1D24.toInt()
 
-        /** The 8 themes, the same on the PC, here and on the widget. */
+        /** The 8 themes, in the same order and with the same names on the PC, here and on the widget. */
         val ALL = listOf(
-            CovelitTheme("blue_mountains", "Blue Mountains", 0xFF3A73C4.toInt(), 0xFF1B3F7A.toInt(), 0xFF0B1C3C.toInt(), 0xFF8CC4FF.toInt(),
+            CovelitTheme("minimal_bw", "Minimal", 0xFF1A1A1A.toInt(), 0xFF0C0C0C.toInt(), 0xFF000000.toInt(), 0xFFF2F2F2.toInt(),
+                0, R.drawable.widget_bg_minimal_bw),
+            CovelitTheme("blue_mountains", "Mountain", 0xFF3A73C4.toInt(), 0xFF1B3F7A.toInt(), 0xFF0B1C3C.toInt(), 0xFF8CC4FF.toInt(),
                 R.drawable.motif_mountains, R.drawable.widget_bg_blue_mountains),
-            CovelitTheme("yellow_flower", "Yellow Flower", 0xFF6B4E0A.toInt(), 0xFF3D2C06.toInt(), 0xFF1A1203.toInt(), 0xFFFFCC33.toInt(),
-                R.drawable.motif_flowers, R.drawable.widget_bg_yellow_flower),
             CovelitTheme("techie", "Techie", 0xFF0B1A2A.toInt(), 0xFF071220.toInt(), 0xFF020509.toInt(), 0xFF00E5FF.toInt(),
                 R.drawable.motif_tech, R.drawable.widget_bg_techie),
-            CovelitTheme("minimal_bw", "Minimal B&W", 0xFF1A1A1A.toInt(), 0xFF0C0C0C.toInt(), 0xFF000000.toInt(), 0xFFF2F2F2.toInt(),
-                0, R.drawable.widget_bg_minimal_bw),
-            CovelitTheme("red_sunrise", "Red Sunrise", 0xFFB8401E.toInt(), 0xFF5A1016.toInt(), 0xFF1E0508.toInt(), 0xFFFF8A5C.toInt(),
-                R.drawable.motif_sunrise, R.drawable.widget_bg_red_sunrise),
-            CovelitTheme("green_grass", "Green Grass & Nature", 0xFF2E7A3A.toInt(), 0xFF0D3A1C.toInt(), 0xFF041208.toInt(), 0xFF8BE38F.toInt(),
+            CovelitTheme("green_grass", "Nature", 0xFF2E7A3A.toInt(), 0xFF0D3A1C.toInt(), 0xFF041208.toInt(), 0xFF8BE38F.toInt(),
                 R.drawable.motif_grass, R.drawable.widget_bg_green_grass),
-            CovelitTheme("pink_butterfly", "Light Pink Butterfly", 0xFFF4C2D6.toInt(), 0xFFFBDCE7.toInt(), 0xFFFFF3F7.toInt(), 0xFFC2185B.toInt(),
+            CovelitTheme("idea", "Idea", 0xFF1C1A0A.toInt(), 0xFF0D0D0D.toInt(), 0xFF000000.toInt(), 0xFFFFD400.toInt(),
+                R.drawable.motif_idea, R.drawable.widget_bg_idea),
+            CovelitTheme("red_sunrise", "Sunrise", 0xFFB8401E.toInt(), 0xFF5A1016.toInt(), 0xFF1E0508.toInt(), 0xFFFF8A5C.toInt(),
+                R.drawable.motif_sunrise, R.drawable.widget_bg_red_sunrise),
+            CovelitTheme("pink_butterfly", "Butterfly", 0xFFF4C2D6.toInt(), 0xFFFBDCE7.toInt(), 0xFFFFF3F7.toInt(), 0xFFC2185B.toInt(),
                 R.drawable.motif_butterfly, R.drawable.widget_bg_pink_butterfly),
-            CovelitTheme("yellow_thunder", "Yellow Thunder", 0xFF2B2A1A.toInt(), 0xFF1A1A24.toInt(), 0xFF0A0A0F.toInt(), 0xFFFFE600.toInt(),
-                R.drawable.motif_thunder, R.drawable.widget_bg_yellow_thunder),
+            CovelitTheme("yellow_flower", "Flower", 0xFF6B4E0A.toInt(), 0xFF3D2C06.toInt(), 0xFF1A1203.toInt(), 0xFFFFCC33.toInt(),
+                R.drawable.motif_flowers, R.drawable.widget_bg_yellow_flower),
         )
 
         /** Older theme names (before Phase 12) move to the closest of the 8. */
         private val RENAMED = mapOf("copper" to "red_sunrise", "sunset" to "red_sunrise", "midnight" to "blue_mountains",
-            "emerald" to "green_grass", "classic" to "minimal_bw")
+            "emerald" to "green_grass", "classic" to "minimal_bw", "yellow_thunder" to "idea")
 
         const val DEFAULT = "red_sunrise"
 

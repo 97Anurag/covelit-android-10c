@@ -39,16 +39,37 @@ jobs:
           esac
           python3 -c "import json;json.load(open('app/google-services.json'))" && echo "google-services.json added"
 
+      - name: Add the team signing key (so updates install over the old app)
+        env:
+          COVELIT_KEYSTORE_BASE64: ${{ secrets.COVELIT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$COVELIT_KEYSTORE_BASE64" ]; then
+            echo "::warning::No COVELIT_KEYSTORE_BASE64 secret: this APK gets a throwaway key, so phones must uninstall the old app first"
+            exit 0
+          fi
+          printf '%s' "$COVELIT_KEYSTORE_BASE64" | base64 -d > app/covelit-team.jks
+          echo "Team signing key added"
+
       - name: Build the APK
         env:
           COVELIT_SCRIPT_URL: ${{ secrets.COVELIT_SCRIPT_URL }}
-        run: gradle assembleDebug --no-daemon
+          COVELIT_KEYSTORE_PASSWORD: ${{ secrets.COVELIT_KEYSTORE_PASSWORD }}
+          COVELIT_KEY_ALIAS: ${{ secrets.COVELIT_KEY_ALIAS }}
+          COVELIT_KEY_PASSWORD: ${{ secrets.COVELIT_KEY_PASSWORD }}
+        run: |
+          if [ -z "$COVELIT_SCRIPT_URL" ]; then echo "::warning::No COVELIT_SCRIPT_URL secret: the app will say Covelit isn't set up"; fi
+          gradle assembleDebug --no-daemon
 
-      - name: Rename the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk Covelit-widget.apk
+      - name: Name the APK with its version
+        id: apk
+        run: |
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          cp app/build/outputs/apk/debug/app-debug.apk "Covelit-$VERSION.apk"
+          echo "name=Covelit-$VERSION" >> "$GITHUB_OUTPUT"
+          rm -f app/covelit-team.jks
 
-      - name: Upload Covelit-widget.apk
+      - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
-          name: Covelit-widget
-          path: Covelit-widget.apk
+          name: ${{ steps.apk.outputs.name }}
+          path: ${{ steps.apk.outputs.name }}.apk

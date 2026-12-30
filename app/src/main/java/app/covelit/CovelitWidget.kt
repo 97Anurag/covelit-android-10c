@@ -87,7 +87,7 @@ object CovelitWidget {
         rv.setInt(android.R.id.background, "setBackgroundResource", theme.widgetBackground)
         rv.setTextColor(R.id.w_count, theme.accent)
         rv.setTextColor(R.id.w_event, theme.accent)
-        // Text and icons follow the theme: light on the dark themes, dark ink on Light Pink Butterfly
+        // Text and icons follow the theme: light on the dark themes, dark ink on Butterfly
         rv.setTextColor(R.id.w_title, theme.textColor)
         rv.setTextColor(R.id.w_time, theme.faintColor)
         rv.setTextColor(R.id.w_pokes_text, theme.textColor)

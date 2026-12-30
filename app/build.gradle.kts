@@ -14,6 +14,11 @@ if (file("google-services.json").exists()) {
 val teamScriptUrl: String = ((project.findProperty("covelitScriptUrl") as String?) ?: System.getenv("COVELIT_SCRIPT_URL") ?: "")
     .trim().takeIf { it.startsWith("https://script.google.com/") } ?: ""
 
+// Team signing key: an update installs over the old app (keeping everyone signed in) only when every build is signed
+// with the same key. CI writes app/covelit-team.jks from the COVELIT_KEYSTORE_BASE64 secret (see the workflow).
+// Without it the build is signed with a throwaway debug key, and phones must uninstall before installing it.
+val teamKeystore = file("covelit-team.jks")
+
 android {
     namespace = "app.covelit"
     compileSdk = 35
@@ -22,8 +27,8 @@ android {
         applicationId = "app.covelit.widget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "12.0"
+        versionCode = 13
+        versionName = "12.1"
         buildConfigField("String", "TEAM_SCRIPT_URL", "\"" + teamScriptUrl.replace("\"", "") + "\"")
     }
 
@@ -31,9 +36,24 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (teamKeystore.exists()) {
+            create("team") {
+                storeFile = teamKeystore
+                storePassword = System.getenv("COVELIT_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("COVELIT_KEY_ALIAS") ?: "covelit"
+                keyPassword = System.getenv("COVELIT_KEY_PASSWORD") ?: System.getenv("COVELIT_KEYSTORE_PASSWORD") ?: ""
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (teamKeystore.exists()) signingConfig = signingConfigs.getByName("team")
+        }
         release {
             isMinifyEnabled = false
+            if (teamKeystore.exists()) signingConfig = signingConfigs.getByName("team")
         }
     }
     compileOptions {
